@@ -9,6 +9,7 @@ import os
 import re
 import stat
 import subprocess
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -29,6 +30,7 @@ PREFIX = "cpuu1:"
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 BASE_URL = "https://api.github.com/repos/" + REPO + "/"
+FRESH_MARKER_DELAYS = (0, 1, 2, 4)
 
 
 def require(ok, reason):
@@ -351,9 +353,14 @@ def mark(api, target, env, info):
 
 
 def verify_marker(api, receipt):
-    marker = api(f"check-runs/{int(receipt['marker_id'])}")
+    marker_id = receipt["marker_id"]
+    require(type(marker_id) is int and marker_id > 0, "invalid_reservation_id")
+    marker = api(f"check-runs/{marker_id}")
     require(
-        marker["name"] == MARKER
+        isinstance(marker, dict)
+        and type(marker.get("id")) is int
+        and marker["id"] == marker_id
+        and marker["name"] == MARKER
         and marker["head_sha"] == receipt["source_sha"]
         and marker["external_id"] == "cpuu1:" + receipt["run_id"]
         and marker["status"] == "completed"
@@ -365,6 +372,46 @@ def verify_marker(api, receipt):
     require(
         originally == {k: v for k, v in receipt.items() if k != "marker_id"}, "reservation_changed"
     )
+
+
+def utc_now():
+    return dt.datetime.now(dt.UTC)
+
+
+def confirm_fresh_marker(api, receipt):
+    """Allow only bounded post-creation read visibility for this exact marker GET."""
+    marker_id = receipt["marker_id"]
+    require(type(marker_id) is int and marker_id > 0, "invalid_reservation_id")
+    url = BASE_URL + f"check-runs/{marker_id}"
+    owner_at = dt.datetime.fromisoformat(receipt["owner_labeled_at"])
+    expires_at = dt.datetime.fromisoformat(receipt["expires_at"])
+    deadline = min(expires_at, owner_at + dt.timedelta(minutes=10))
+    for wait_seconds in FRESH_MARKER_DELAYS:
+        now = utc_now()
+        require(
+            owner_at <= now and now + dt.timedelta(seconds=wait_seconds) < deadline,
+            "reservation_window_expired",
+        )
+        if wait_seconds:
+            time.sleep(wait_seconds)
+        require(owner_at <= utc_now() < deadline, "reservation_window_expired")
+        try:
+            verify_marker(api, receipt)
+        except urllib.error.HTTPError as error:
+            if error.code != 404 or error.geturl() != url:
+                raise
+            error.close()
+        else:
+            require(owner_at <= utc_now() < deadline, "reservation_window_expired")
+            return
+    raise ValueError("new_reservation_marker_not_visible")
+
+
+def reserve_verified(api, target, env, bound):
+    # POST remains strictly once; only the follow-up exact-ID GET can be retried.
+    receipt = {**bound, "marker_id": mark(api, target, env, bound)}
+    confirm_fresh_marker(api, receipt)
+    return receipt
 
 
 def main():
@@ -392,10 +439,9 @@ def main():
         require(
             live_bounds(api, target, env, "reserve") == (label, start, deadline), "approval_changed"
         )
-        bound["marker_id"] = mark(api, target, env, bound)
-        verify_marker(api, bound)
+        receipt = reserve_verified(api, target, env, bound)
         with Path(env["GITHUB_OUTPUT"]).open("a") as output:
-            print("receipt=" + json.dumps(bound, separators=(",", ":")), file=output)
+            print("receipt=" + json.dumps(receipt, separators=(",", ":")), file=output)
     else:
         receipt = json.loads(env["RESERVATION"])
         require(
