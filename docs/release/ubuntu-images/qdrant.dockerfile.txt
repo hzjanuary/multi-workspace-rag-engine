@@ -1,0 +1,23 @@
+# Local-only amd64 experiment. Registry defaults, Compose, and published image stay unchanged.
+FROM docker.io/qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649 AS qdrant-origin
+FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS bootstrap-certs
+FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
+ARG UBUNTU_APT_SNAPSHOT=20261208T000000Z
+ARG SOURCE_REVISION=unverified
+LABEL org.opencontainers.image.revision=$SOURCE_REVISION       org.opencontainers.image.title="Workspace RAG Qdrant Ubuntu experiment"
+RUN --mount=type=bind,from=bootstrap-certs,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/bootstrap-ca-certificates.crt,ro     apt-get --snapshot "$UBUNTU_APT_SNAPSHOT" -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt update  && DEBIAN_FRONTEND=noninteractive apt-get --snapshot "$UBUNTU_APT_SNAPSHOT"     -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt install -y --no-install-recommends     bash ca-certificates tzdata libgcc-s1 libunwind8=1.6.2-3build1.1  && test -s /etc/ssl/certs/ca-certificates.crt && test -s /var/lib/dpkg/status  && dpkg-query -W bash ca-certificates tzdata libc6 libgcc-s1 libunwind8  && rm -rf /var/lib/apt/lists/*
+RUN groupadd --gid 10001 qdrant && useradd --uid 10001 --gid 10001 --no-create-home qdrant  && install -d -o qdrant -g qdrant -m 0700 /qdrant/storage /qdrant/snapshots
+WORKDIR /qdrant
+COPY --from=qdrant-origin /qdrant/qdrant /qdrant/qdrant
+COPY --from=qdrant-origin /qdrant/qdrant.spdx.json /qdrant/qdrant.spdx.json
+COPY --from=qdrant-origin /qdrant/entrypoint.sh /qdrant/entrypoint.sh
+COPY --from=qdrant-origin /qdrant/config /qdrant/config
+COPY docs/release/ubuntu-images/licenses/qdrant-v1.20.3-LICENSE.txt /usr/share/doc/qdrant/LICENSE
+COPY LICENSE NOTICE /usr/share/doc/rag-core/
+RUN printf '%s\n'  'bd63a546369c35508c70a39dac8af8ccf2c02002fa487d8b544e525b7ba45a30  /qdrant/qdrant'  '0c6f89ea91de6466e1b4e02cb35b6f2edf014930bfea4a6d9bf8c72d096e7fdf  /qdrant/qdrant.spdx.json'  'f773b9c6df212eb34cfcffaa932b27a713e9d477492d2b5b40eb8f8cc5f2475e  /qdrant/entrypoint.sh'  'd435ac54c360e1d8c3a274fd65cedf2f037aadfed21be9bce963461d745d8edc  /qdrant/config/config.yaml'  '45472a8f93e332faed532190d1cbc98bb285a14608cdcd31d9b12765cf950a1a  /qdrant/config/deb.yaml'  '271ce39179050755c629bba5d9e790339c0336405c7d86b0253e7e764a0badd1  /qdrant/config/development.yaml'  'eb165b46b9827f75128229097f3c144070a3eeac6fe0f796ddf426917af56ebd  /qdrant/config/production.yaml'  '210b508429e913d9de5301f90508bc2cbf5b2281de5b45e607c04d58f0f3bd8f  /usr/share/doc/qdrant/LICENSE'  | sha256sum -c - && test ! -e /qdrant/static  && /lib64/ld-linux-x86-64.so.2 --list /qdrant/qdrant
+ENV TZ=Etc/UTC RUN_MODE=production QDRANT__TELEMETRY_DISABLED=true QDRANT__SERVICE__ENABLE_STATIC_CONTENT=false
+USER 10001:10001
+EXPOSE 6333 6334
+ENTRYPOINT ["bash", "-c", "umask 077; exec ./entrypoint.sh \"$@\"", "qdrant"]
+CMD []
+HEALTHCHECK --interval=5s --timeout=3s --retries=20 CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333; printf 'GET /readyz HTTP/1.0\r\n\r\n' >&3; read -r line <&3; [[ \"$line\" == *'200'* ]]"]

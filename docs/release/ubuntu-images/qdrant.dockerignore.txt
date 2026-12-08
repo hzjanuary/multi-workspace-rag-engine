@@ -1,0 +1,4 @@
+**
+!LICENSE
+!NOTICE
+!docs/release/ubuntu-images/licenses/qdrant-v1.20.3-LICENSE.txt
