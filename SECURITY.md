@@ -33,6 +33,12 @@ exposure is not certified. Raw reports in retained GitHub Actions artifacts:
 Actions artifact links have finite retention; original reports/checksums also remain
 preserved in the operator's local evidence. No finding is waived by source release.
 
+The [Ubuntu Linux amd64 candidate](docs/release/ubuntu-images/README.md) records
+separate scans and runtime checks. This source proposes moving the defaults to
+those Ubuntu recipes; see [migration and gates](docs/release/ubuntu-images/canonical-transition.md).
+It does not change the historical Debian release evidence or authorize production
+use or publication. Exact final-source independent qualification is still required.
+
 RAG-15 remains BLOCKED: genuine generative LLM answering has not been live-verified.
 Generation defaults to disabled. No provider availability, billing, privacy or answer
 quality claim follows from embedding/Qdrant tests. A new live-provider campaign

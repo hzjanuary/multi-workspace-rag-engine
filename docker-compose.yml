@@ -1,6 +1,7 @@
 name: workspace-rag
 services:
   qdrant:
+    platform: linux/amd64
     build:
       context: .
       dockerfile: Dockerfile.qdrant
@@ -23,6 +24,7 @@ services:
       - /qdrant/snapshots:size=128m,uid=10001,gid=10001,mode=0700
     networks: [private]
   api:
+    platform: linux/amd64
     build: .
     image: workspace-rag-core:local
     user: '${RAG_UID:-10001}:${RAG_GID:-10001}'
