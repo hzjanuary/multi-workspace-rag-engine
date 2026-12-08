@@ -1,0 +1,207 @@
+name: ubuntu-independent-cpu-qualification
+on:
+  pull_request:
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: rag-ubuntu-owner-bounded-pr4
+  cancel-in-progress: false
+
+jobs:
+  reservation:
+    if: >-
+      github.repository == 'hzjanuary/multi-workspace-rag-engine' &&
+      github.event.pull_request.number == 4 &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'security/rag-ubuntu-candidate' &&
+      github.base_ref == 'security/docker-refresh-2026-12' &&
+      github.event.pull_request.base.sha == '69e490c6698df552d20a5930a8ed24f1e3792e58' &&
+      github.actor == 'hzjanuary' && github.actor_id == '155146535' &&
+      github.event.sender.login == 'hzjanuary' && github.event.sender.id == 155146535 &&
+      github.run_attempt == 1 &&
+      github.event.label.name == format('cpuu1:{0}', github.event.pull_request.head.sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+      checks: write
+    outputs:
+      receipt: ${{ steps.reserve.outputs.receipt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Reserve only the explicitly approved exact commit
+        id: reserve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+        run: python3 scripts/ubuntu_independent_policy.py reserve
+  independent:
+    needs: reservation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+      checks: read
+    env:
+      TARGET_SHA: ${{ github.event.pull_request.head.sha }}
+      WORKFLOW_SHA: ${{ github.workflow_sha }}
+      RESERVATION: ${{ needs.reservation.outputs.receipt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          persist-credentials: false
+      - name: Verify owner reservation before any build or acquisition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$RUNNER_ARCH" = X64
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          mkdir -p .local/ci-evidence
+          python3 scripts/ubuntu_independent_policy.py verify > .local/ci-evidence/reservation.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Lock and pinned scanner
+        timeout-minutes: 5
+        run: |
+          python -m pip install uv==0.9.7
+          uv sync --frozen
+          uv lock --check
+          uv run python scripts/runner_environment.py
+          tarball="$RUNNER_TEMP/trivy_0.77.0_Linux-64bit.tar.gz"
+          curl --fail --silent --show-error --location --max-time 120 --output "$tarball" https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          printf '%s  %s\n' c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 "$tarball" | sha256sum --check -
+          tar -xzf "$tarball" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" image --cache-dir "$RUNNER_TEMP/trivy-db" --download-db-only
+          cp "$RUNNER_TEMP/trivy-db/db/metadata.json" .local/ci-evidence/trivy-db.json
+      - name: Build, save, and independently scan the exact images to be executed
+        id: images
+        timeout-minutes: 12
+        run: |
+          recipes="$PWD/docs/release/ubuntu-images"
+          docker build --platform linux/amd64 --target core --build-arg SOURCE_REVISION="$TARGET_SHA" -f "$recipes/core-ui.dockerfile.txt" -t workspace-rag-core:local .
+          ctx=$(mktemp -d)
+          trap 'rm -rf "$ctx"' EXIT
+          cp LICENSE NOTICE "$ctx/"
+          cp "$recipes/qdrant.dockerfile.txt" "$ctx/Dockerfile"
+          license=docs/release/ubuntu-images/licenses/qdrant-v1.20.3-LICENSE.txt
+          install -D "$license" "$ctx/$license"
+          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$TARGET_SHA" -f "$ctx/Dockerfile" -t workspace-rag-qdrant:local "$ctx"
+          scanner="$RUNNER_TEMP/trivy"
+          opts=(--cache-dir "$RUNNER_TEMP/trivy-db" --skip-db-update --scanners vuln --ignorefile /dev/null --severity HIGH,CRITICAL --exit-code 1 --list-all-pkgs --format json)
+          mkdir -p "$RUNNER_TEMP/qdrant-lock" "$RUNNER_TEMP/measure-core" "$RUNNER_TEMP/measure-qdrant"
+          lock="$RUNNER_TEMP/qdrant-lock/Cargo.lock"
+          curl --fail --silent --show-error --location --max-time 60 --output "$lock" https://raw.githubusercontent.com/qdrant/qdrant/0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6/Cargo.lock
+          printf '%s  %s\n' e7044858f9d7946c5bc9a32a7ad321bed7d2f78e18b9ce55b82996ead75ad110 "$lock" | sha256sum --check -
+          "$scanner" fs "${opts[@]}" --output "$RUNNER_TEMP/measure-qdrant/cargo-lock-vulnerabilities.json" "$RUNNER_TEMP/qdrant-lock"
+          cp "$RUNNER_TEMP/measure-qdrant/cargo-lock-vulnerabilities.json" .local/ci-evidence/cargo-lock-vulnerabilities.json
+          for variant in core qdrant; do
+            image="workspace-rag-$variant:local"
+            out="$RUNNER_TEMP/measure-$variant"
+            archive="$RUNNER_TEMP/$variant.tar"
+            docker image inspect "$image" > "$out/image-inspect.json"
+            docker image save -o "$archive" "$image"
+            "$scanner" image --input "$archive" "${opts[@]}" --output "$out/image-vulnerabilities.json"
+            cp "$out/image-vulnerabilities.json" ".local/ci-evidence/$variant-vulnerabilities.json"
+            cp .local/ci-evidence/trivy-db.json "$out/trivy-db.json"
+            args=()
+            if [[ "$variant" == core ]]; then args=(--requirements requirements.txt); fi
+            id=$(docker image inspect "$image" --format '{{.Id}}')
+            digest=$(sha256sum "$archive" | cut -d ' ' -f1)
+            uv run python scripts/ubuntu_image_gate.py "$variant" "$out" "$id" "$digest" "${args[@]}" > "$out/image-proof.json"
+            python3 - "$out/image-proof.json" ".local/ci-evidence/$variant-proof.json" <<'PY'
+          import datetime, json, sys
+          from pathlib import Path
+          data = json.loads(Path(sys.argv[1]).read_text())
+          data.update(scan_exit=0, scan_completed_at=datetime.datetime.now(datetime.UTC).isoformat())
+          Path(sys.argv[2]).write_text(json.dumps(data, indent=2))
+          PY
+          done
+          uv run python scripts/image_inventory.py workspace-rag-core:local > .local/ci-evidence/core-image-inventory.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path = Path(".local/ci-evidence")
+          images = {name: json.loads((path / f"{name}-proof.json").read_text()) for name in ("core", "qdrant")}
+          proof = {"source_sha": os.environ["TARGET_SHA"], "run_id": int(os.environ["GITHUB_RUN_ID"]), "runner": os.environ["RUNNER_ENVIRONMENT"], "architecture": os.environ["RUNNER_ARCH"], "images": images}
+          (path / "same-run-images.json").write_text(json.dumps(proof, indent=2))
+          PY
+      - name: Acquire the one checksum-pinned public CPU model
+        id: model
+        timeout-minutes: 4
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ubuntu_independent_policy.py verify --minimum-minutes 4 > /dev/null
+          unset GH_TOKEN RESERVATION
+          uv run python scripts/acquire_model.py --accept-license-and-download --destination "$RUNNER_TEMP/rag-cpu-model" > .local/ci-evidence/model.json
+      - name: Run the unchanged 41-case synthetic CPU and Qdrant acceptance
+        id: cases
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ubuntu_independent_policy.py verify --minimum-minutes 12 > /dev/null
+          unset GH_TOKEN RESERVATION
+          uv run python scripts/isolated_acceptance.py --approved-local-model-test --model-dir "$RUNNER_TEMP/rag-cpu-model" --evidence "$RUNNER_TEMP/rag-private-result.json"
+          uv run python scripts/ubuntu_independent_evidence.py "$RUNNER_TEMP/rag-private-result.json" .local/ci-evidence/same-run-images.json "$TARGET_SHA" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rag-projected-result.json"
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          n=json.loads(Path(".local/ci-evidence/same-run-images.json").read_text())
+          for variant, proof in n["images"].items():
+              image = subprocess.check_output(["docker", "image", "inspect", f"workspace-rag-{variant}:local", "--format", "{{.Id}}"], text=True)
+              assert image.strip() == proof["image_id"]
+          PY
+      - name: Verify owner window again before releasing a PASS receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ubuntu_independent_policy.py verify > /dev/null
+          cp "$RUNNER_TEMP/rag-projected-result.json" .local/ci-evidence/independent-verification.json
+      - name: Export bounded outcome without private files
+        if: always()
+        env:
+          IMAGE_OUTCOME: ${{ steps.images.outcome }}
+          MODEL_OUTCOME: ${{ steps.model.outcome }}
+          CASE_OUTCOME: ${{ steps.cases.outcome }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os
+          from pathlib import Path
+          evidence=Path(".local/ci-evidence")
+          evidence.mkdir(parents=True, exist_ok=True)
+          nums={}
+          raw=Path(os.environ["RUNNER_TEMP"]) / "rag-private-result.json"
+          if raw.is_file() and raw.stat().st_size<=2_000_000:
+              try:
+                  items=json.loads(raw.read_text())["checks"]
+                  nums={s:sum(c.get("status")==s for c in items) for s in ("PASS","FAIL")}
+              except (KeyError, ValueError, TypeError, AttributeError):
+                  nums={}
+          final={"source_sha":os.environ["TARGET_SHA"],"completed_at":datetime.datetime.now(datetime.UTC).isoformat(),"images_step":os.environ["IMAGE_OUTCOME"],"model_step":os.environ["MODEL_OUTCOME"],"cases_step":os.environ["CASE_OUTCOME"],"reported_case_counts":nums,"result":"PASS" if (evidence/"independent-verification.json").is_file() else "FAIL"}
+          (evidence/"terminal-outcome.json").write_text(json.dumps(final, indent=2))
+          PY
+      - name: Validate artifact allowlist
+        id: evidence
+        if: always()
+        run: python3 scripts/evidence_gate.py .local/ci-evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.evidence.outcome == 'success'
+        with:
+          name: ubuntu-independent-cpu-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/ci-evidence/
+          if-no-files-found: error
+          retention-days: 14
