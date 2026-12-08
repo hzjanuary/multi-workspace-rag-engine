@@ -28,6 +28,7 @@ jobs:
       - run: python -m pip install uv==0.9.7
       - run: uv sync --frozen && uv lock --check
       - run: uv run python scripts/runner_environment.py
+      - run: uv run python scripts/ubuntu_canonical_inputs.py > .local/ci-evidence/canonical-inputs.json
       - run: uv run ruff check . && uv run ruff format --check rag_core scripts tests
       - run: uv run black --check rag_core scripts tests api_main.py main.py config.py app.py
       - run: uv run mypy
@@ -50,7 +51,7 @@ jobs:
       - run: docker compose config --quiet && docker compose -f docker-compose.yml -f docker-compose.ui.yml --profile ui config --quiet
       - name: Real Qdrant integration without inference
         run: |
-          docker build --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -f Dockerfile.qdrant -t workspace-rag-qdrant:local .
+          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -f Dockerfile.qdrant -t workspace-rag-qdrant:local .
           uv run python scripts/ci_qdrant.py
       - name: Verify exported reports
         id: evidence_guard
@@ -90,7 +91,7 @@ jobs:
             qdrant) file=Dockerfile.qdrant; image=workspace-rag-qdrant:local ;;
             ui) file=Dockerfile.ui; image=workspace-rag-ui:local ;;
           esac
-          docker build --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -f "$file" -t "$image" .
+          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -f "$file" -t "$image" .
           echo "RAG_TEST_IMAGE=$image" >> "$GITHUB_ENV"
           docker image inspect "$image" > .local/ci-evidence/image-inspect.json
       - name: Core locked payload inventory and smoke

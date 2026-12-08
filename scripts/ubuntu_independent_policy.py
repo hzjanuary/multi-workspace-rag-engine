@@ -21,8 +21,8 @@ OWNER = "hzjanuary"
 OWNER_ID = 155146535
 PR = 4
 HEAD = "security/rag-ubuntu-candidate"
-BASE = "security/docker-refresh-2026-12"
-BASE_SHA = "69e490c6698df552d20a5930a8ed24f1e3792e58"
+BASE = "main"
+BASE_SHA = "58c9eee3fbc0216a6f226a26cd8f39b6af167ed7"
 WORKFLOW = ".github/workflows/ubuntu-independent-cpu.yml"
 MARKER = "rag-ubuntu-amd64-pr4-cpuu1-reservation"
 PREFIX = "cpuu1:"
@@ -274,7 +274,9 @@ def qualifying_run(api, workflow, target, jobs):
 
 
 def prereqs(api, target):
-    source = qualifying_run(api, "ci.yml", target, {"source"})
+    source = qualifying_run(
+        api, "ci.yml", target, {"source", "images (core)", "images (qdrant)", "images (ui)"}
+    )
     ubuntu = qualifying_run(
         api,
         "ubuntu-image-candidate.yml",

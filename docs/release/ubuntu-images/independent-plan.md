@@ -10,8 +10,9 @@ for independent acceptance.
 ## Candidate and approvals
 
 PR #4 (open, draft) is the same-repository branch
-`security/rag-ubuntu-candidate` into `security/docker-refresh-2026-12`.
-Its currently measured source is `eae23815edf459944493f602c6199403eb26b92a`,
+`security/rag-ubuntu-candidate` historically into `security/docker-refresh-2026-12`. The local
+[canonical transition proposal](canonical-transition.md) retargets main before
+final source staging. Its previously measured source is `eae23815edf459944493f602c6199403eb26b92a`,
 tree `4494b87aa42ac055ffe4cdc44ce465375a2859fe`. Source artifact
 `16145757863` (ZIP SHA-256
 `1a7e2830eb188cb9579e679e31354e44e54217b0b097f55a014dd8ebdba0d913`)
@@ -42,8 +43,8 @@ workflow SHA at activation; never authorize a moving branch or a foreign fork.
 1. A fresh workflow listens only to the authenticated owner applying a new
    exact-SHA label on open Draft PR #4, in the exact repository and same-
    repository head, named base/head refs, within a short explicitly approved
-   UTC window, pinned to the reviewed Debian base
-   `69e490c6698df552d20a5930a8ed24f1e3792e58`. No `pull_request_target`,
+   UTC window, pinned to the reviewed final main base
+   `58c9eee3fbc0216a6f226a26cd8f39b6af167ed7`. No `pull_request_target`,
    manual arbitrary ref input, automatic
    retry, general pull-request execution, or automatic cost extension. Choose a
    distinct namespace/consumption marker; leave the historical workflow and
@@ -72,8 +73,8 @@ workflow SHA at activation; never authorize a moving branch or a foreign fork.
    artifacts. Confirm any hosted-run metering with the owner before activation.
 4. Checkout full exact source, `uv sync --frozen` and lock check. Build
    Ubuntu Core and Qdrant on that runner, pinned Docker/OCI base and Qdrant
-   digests plus Canonical APT snapshot and frozen uv dependencies. Reuse the
-   reviewed opt-in recipes, not Docker default Debian targets. Label them
+   digests plus Canonical APT snapshot and frozen uv dependencies. Use the
+   reviewed canonical root Ubuntu recipes, not the former Debian defaults. Label them
    with exact source SHA; export each private image archive, record its SHA-256
    and image config/OCI identity, then scan those **same archives** with fresh
    checksum-verified Trivy, no ignored advisories and full Ubuntu/Python/Cargo
@@ -128,3 +129,30 @@ RAG-20 remains unqualified; current Debian RAG-21 remains failed until a
 separate reviewed promotion path changes default artifacts without bypassing a
 current security gate. RAG-15 remains unverified. No merge, image/source release,
 production promotion, arm64 claim, or destructive cleanup follows automatically.
+
+## Consumed attempt and two runtime-bound names
+
+Run `48017556906` at commit `034f46bade888185d214ec6da3f3aa88e78574bd`
+consumed owner marker `147310350343`. The pinned model and both same-run image
+scans succeeded; the original unchanged test runner reported 41 PASS/0 FAIL.
+The overall workflow and required receipt nevertheless **failed** when the
+evidence gate compared that run with the historical list verbatim. Two
+historical labels embed match IDs from their own fresh workspace. The
+allowlisted terminal ZIP (artifact `16148751734`) contains counts, not the
+new raw case names, so no attestable receipt can be reconstructed for that run.
+
+The proposed verifier keeps strict equality for the ordered full case roster.
+Only the two citation spellings are bound to the fresh run's two distinct
+ordered search hits, confirmed against both restart observations and their
+persisted workspace/document/chunk records. The public evidence emits stable
+citation ordinals and per-binding SHA-256 fingerprints, never raw excerpts,
+document IDs, workspace IDs or source rows. Tests use the authentic retained
+historical hosted receipt plus explicitly inert derivative/rejection fixtures.
+They do not rerun or qualify the consumed attempt.
+
+A corrected immutable source needs exact-head source/image evidence and
+separate owner approval before a fresh run. Do not rerun or reapply the previous
+label. A separate switch of the default Docker/Compose/CI artifacts changes
+packaging, even if the Ubuntu recipes and Python lock bytes are identical.
+Reassess and independently verify the actual final candidate source and image
+archives; the documentation-only carry-over exception does not apply.

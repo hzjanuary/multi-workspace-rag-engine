@@ -8,3 +8,5 @@
 !app.py
 **/__pycache__
 **/*.pyc
+
+!docs/release/ubuntu-images/licenses/qdrant-v1.20.3-LICENSE.txt

@@ -13,8 +13,9 @@ PDF page (TXT/DOCX page is null). Generation is disabled by default.
 > acceptance passed 41/41 on GitHub-hosted Ubuntu 24.04; that does not clear image
 > security. Existing Trivy HIGH findings remain **core 44, Qdrant 43, optional UI 44**
 > (separate per-image package findings, not summed unique CVEs). Image security jobs
-> remain FAIL; **no prebuilt Docker images are approved for publication**. Building
-> locally inherits these unresolved OS findings. Real generative LLM answering has
+> remain FAIL for the historical Debian-based release; **prebuilt images are not
+> authorized for publication**. Building that release locally inherits those
+> unresolved OS findings. Real generative LLM answering has
 > **not** been live-verified (RAG-15); keep generation disabled unless separately
 > authorized and privately configured. Read [SECURITY.md](SECURITY.md) and the
 > [actual acceptance/CI evidence](docs/release/verification.md) before installation.
@@ -96,7 +97,11 @@ use `rag --token-env RAG_WORKSPACE_TOKEN search WORKSPACE_ID 'question'`. The ow
 can administer all workspaces; a capability authorizes exactly one. The owner
 config remains trusted administrative material. See [API contracts](docs/architecture.md).
 
-## Private CPU Docker Compose
+## Private CPU Docker Compose (Linux amd64 candidate)
+
+This source proposes Ubuntu 24.04 Linux amd64 as the container default. The
+exact canonical runtime is not independently qualified yet; do not treat it as
+a production release. [Canonical migration and rollback](docs/release/ubuntu-images/canonical-transition.md).
 
 ```bash
 docker compose build

@@ -32,7 +32,7 @@ jobs:
           github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           github.head_ref == 'security/rag-ubuntu-candidate' &&
-          github.base_ref == 'security/docker-refresh-2026-12'
+          github.base_ref == 'main'
         ) ||
         (
           github.event_name == 'workflow_dispatch' &&
@@ -64,27 +64,18 @@ jobs:
           python -m pip install uv==0.9.7
           uv sync --frozen
           uv lock --check
+          mkdir -p .local/ci-evidence
+          uv run python scripts/ubuntu_canonical_inputs.py > .local/ci-evidence/canonical-inputs.json
           uv run python scripts/runner_environment.py
       - name: Build only the selected opt-in image
         run: |
-          recipes="$PWD/docs/release/ubuntu-images"
           image="workspace-rag-ubuntu-$VARIANT:candidate"
           case "$VARIANT" in
-            core|ui)
-              docker build --platform linux/amd64 --target "$VARIANT" --build-arg SOURCE_REVISION="$SOURCE_SHA" \
-                 -f "$recipes/core-ui.dockerfile.txt" -t "$image" .
-              ;;
-            qdrant)
-              ctx=$(mktemp -d)
-              trap 'rm -rf "$ctx"' EXIT
-              cp LICENSE NOTICE "$ctx/"
-              cp "$recipes/qdrant.dockerfile.txt" "$ctx/Dockerfile"
-              license=docs/release/ubuntu-images/licenses/qdrant-v1.20.3-LICENSE.txt
-              install -D "$license" "$ctx/$license"
-              docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$SOURCE_SHA" \
-                 -f "$ctx/Dockerfile" -t "$image" "$ctx"
-              ;;
+            core) recipe=Dockerfile ;;
+            qdrant) recipe=Dockerfile.qdrant ;;
+            ui) recipe=Dockerfile.ui ;;
           esac
+          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$SOURCE_SHA" -f "$recipe" -t "$image" .
           docker image inspect "$image" > .local/ci-evidence/image-inspect.json
           docker image save -o "$RUNNER_TEMP/candidate-image.tar" "$image"
           echo "RAG_CANDIDATE=$image" >> "$GITHUB_ENV"

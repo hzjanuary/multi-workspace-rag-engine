@@ -1,10 +1,11 @@
 # Ubuntu 24.04 image alternatives: experimental Linux amd64
 
-These opt-in recipes use the same frozen Python lock and Qdrant release as the
-standard build. They do not replace the Debian Dockerfiles, alter the published
-CI/release gate, enable a new architecture, or authorize publication. Linux
-amd64 is the only architecture tested for these variants. Do not substitute
-these results for the separately gated current default images.
+These were initially opt-in recipes using the same frozen Python lock and
+Qdrant release. The [separate canonical candidate](canonical-transition.md)
+mirrors them as proposed defaults. That changes packaging, not the historical
+Debian evidence or release thresholds. Linux amd64 is the only architecture
+in scope. Earlier scan and synthetic results are not qualification for newly
+built canonical images or approval to publish.
 
 ## Reproduce locally
 
@@ -90,7 +91,7 @@ images. Nothing here authorizes a default switch, production use, or publication
 
 The supplemental `ubuntu-amd64-candidates` workflow is a nonpublishing,
 read-only-token signal. Its hosted jobs accept only the same repository's
-`security/rag-ubuntu-candidate` branch targeting `security/docker-refresh-2026-12`,
+`security/rag-ubuntu-candidate` branch targeting `main` after migration review,
 or a dispatch of the exact named branch. Forks and other refs do not run this
 job. Any later retarget or promotion needs explicit reviewed workflow scope.
 Use the exact PR head and require the ordinary

@@ -16,8 +16,8 @@ jobs:
       github.event.pull_request.draft == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.head_ref == 'security/rag-ubuntu-candidate' &&
-      github.base_ref == 'security/docker-refresh-2026-12' &&
-      github.event.pull_request.base.sha == '69e490c6698df552d20a5930a8ed24f1e3792e58' &&
+      github.base_ref == 'main' &&
+      github.event.pull_request.base.sha == '58c9eee3fbc0216a6f226a26cd8f39b6af167ed7' &&
       github.actor == 'hzjanuary' && github.actor_id == '155146535' &&
       github.event.sender.login == 'hzjanuary' && github.event.sender.id == 155146535 &&
       github.run_attempt == 1 &&
@@ -79,6 +79,7 @@ jobs:
           python -m pip install uv==0.9.7
           uv sync --frozen
           uv lock --check
+          uv run python scripts/ubuntu_canonical_inputs.py > .local/ci-evidence/canonical-inputs.json
           uv run python scripts/runner_environment.py
           tarball="$RUNNER_TEMP/trivy_0.77.0_Linux-64bit.tar.gz"
           curl --fail --silent --show-error --location --max-time 120 --output "$tarball" https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
@@ -90,15 +91,8 @@ jobs:
         id: images
         timeout-minutes: 12
         run: |
-          recipes="$PWD/docs/release/ubuntu-images"
-          docker build --platform linux/amd64 --target core --build-arg SOURCE_REVISION="$TARGET_SHA" -f "$recipes/core-ui.dockerfile.txt" -t workspace-rag-core:local .
-          ctx=$(mktemp -d)
-          trap 'rm -rf "$ctx"' EXIT
-          cp LICENSE NOTICE "$ctx/"
-          cp "$recipes/qdrant.dockerfile.txt" "$ctx/Dockerfile"
-          license=docs/release/ubuntu-images/licenses/qdrant-v1.20.3-LICENSE.txt
-          install -D "$license" "$ctx/$license"
-          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$TARGET_SHA" -f "$ctx/Dockerfile" -t workspace-rag-qdrant:local "$ctx"
+          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$TARGET_SHA" -t workspace-rag-core:local .
+          docker build --platform linux/amd64 --build-arg SOURCE_REVISION="$TARGET_SHA" -f Dockerfile.qdrant -t workspace-rag-qdrant:local .
           scanner="$RUNNER_TEMP/trivy"
           opts=(--cache-dir "$RUNNER_TEMP/trivy-db" --skip-db-update --scanners vuln --ignorefile /dev/null --severity HIGH,CRITICAL --exit-code 1 --list-all-pkgs --format json)
           mkdir -p "$RUNNER_TEMP/qdrant-lock" "$RUNNER_TEMP/measure-core" "$RUNNER_TEMP/measure-qdrant"

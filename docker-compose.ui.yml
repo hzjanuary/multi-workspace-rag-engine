@@ -1,6 +1,7 @@
 # Explicit opt-in client UI. Start separately after: uv sync --extra ui --frozen
 services:
   ui:
+    platform: linux/amd64
     profiles: [ui]
     build:
       context: .
