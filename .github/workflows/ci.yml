@@ -1,10 +1,12 @@
 name: locked-core
 on:
   push:
-    branches: [feat/spec-001-oss-rag-core]
+    branches: [feat/spec-001-oss-rag-core, main]
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_dispatch:
+  schedule:
+    - cron: '37 5 * * 1'
 permissions:
   contents: read
 concurrency:
