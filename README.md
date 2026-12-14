@@ -8,7 +8,10 @@ dense embeddings, BM25, reciprocal-rank fusion and a deterministic term-coverage
 reranker. Every result identifies the stored document, chunk, source hash and real
 PDF page (TXT/DOCX page is null). Generation is disabled by default.
 
-> **Security Notice — early source-only v0.1.0 preview.** This is experimental
+> **Latest source-only prerelease:** [v0.1.1-source.1](https://github.com/hzjanuary/multi-workspace-rag-engine/releases/tag/v0.1.1-source.1).
+> It provides source archives, not prebuilt images or production clearance.
+>
+> **Security notice for the historical v0.1.0 preview.** This is experimental
 > self-hosted source, not a production-certified deployment. Independent CPU/Qdrant
 > acceptance passed 41/41 on GitHub-hosted Ubuntu 24.04; that does not clear image
 > security. Existing Trivy HIGH findings remain **core 44, Qdrant 43, optional UI 44**
