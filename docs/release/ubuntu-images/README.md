@@ -27,12 +27,14 @@ podman build --format docker --platform linux/amd64 \
 ```
 
 The exact Ubuntu base, uv, official Qdrant image, and trust-bootstrap base are
-pinned by OCI digest. The Canonical APT snapshot is `20261208T000000Z`, and the
-Noble libunwind8 version is `1.6.2-3build1.1`. APT signature and TLS validation
-remain enabled. The temporary public CA bundle used for APT bootstrap is not
-retained in the final images, which contain Ubuntu's signed CA package and
-dpkg metadata. If archive freshness verification fails, review and update
-pins explicitly and rerun all checks; do not bypass validation.
+pinned by OCI digest. The Canonical APT snapshot is `20261209T000000Z`. The
+Noble runtime `libc6` and `libc-bin` packages are pinned to the
+Canonical-published `2.39-0ubuntu8.13` from USN-9730-1, and the Noble libunwind8
+version remains `1.6.2-3build1.1`. APT signature and TLS validation remain
+enabled. The temporary public CA bundle used for APT bootstrap is not retained
+in the final images, which contain Ubuntu's signed CA package and dpkg metadata.
+If archive freshness verification fails, review and update pins explicitly and
+rerun all checks; do not bypass validation.
 
 ## Provenance and scope
 

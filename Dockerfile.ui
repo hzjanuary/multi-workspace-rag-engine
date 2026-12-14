@@ -5,15 +5,18 @@ FROM ghcr.io/astral-sh/uv:0.9.7@sha256:ba4857bf2a068e9bc0e64eed8563b065908a4cd6b
 # bundle only for bootstrap; the final bundle is Ubuntu's signed package.
 FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS bootstrap-certs
 FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS python-base
-ARG UBUNTU_APT_SNAPSHOT=20261208T000000Z
+ARG UBUNTU_APT_SNAPSHOT=20261209T000000Z
 RUN --mount=type=bind,from=bootstrap-certs,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/bootstrap-ca-certificates.crt,ro \
     apt-get --snapshot "$UBUNTU_APT_SNAPSHOT" -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt update \
  && DEBIAN_FRONTEND=noninteractive apt-get --snapshot "$UBUNTU_APT_SNAPSHOT" \
     -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt install -y --no-install-recommends \
     ca-certificates python3.12 libstdc++6 libgcc-s1 \
+    libc6=2.39-0ubuntu8.13 libc-bin=2.39-0ubuntu8.13 \
  && test -s /etc/ssl/certs/ca-certificates.crt \
  && test -s /var/lib/dpkg/status \
- && dpkg-query -W python3.12 libc6 libstdc++6 libgcc-s1 \
+ && dpkg-query -W python3.12 libc6 libc-bin libstdc++6 libgcc-s1 \
+ && test "$(dpkg-query -W -f='${Version}' libc6)" = "2.39-0ubuntu8.13" \
+ && test "$(dpkg-query -W -f='${Version}' libc-bin)" = "2.39-0ubuntu8.13" \
  && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 rag && useradd --uid 10001 --gid 10001 --no-create-home rag \
  && install -d -o rag -g rag -m 0755 /private

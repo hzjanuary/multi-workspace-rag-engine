@@ -13,7 +13,9 @@ generative LLM answering. Previously consumed RAG attempts stay consumed.
   `docker build .`. It does not add application files or runtime instructions.
   `Dockerfile.ui` and `Dockerfile.qdrant` byte-match their reviewed optional
   recipes. The locked Python dependencies and exact upstream native Qdrant
-  executable, loader dependencies, SPDX, license and configs are unchanged.
+  executable, SPDX, license and configs are unchanged. The reviewed Noble APT
+  snapshot and its exact `libc6`/`libc-bin` security pins are the only packaging
+  refresh from USN-9730-1.
   `scripts/ubuntu_canonical_inputs.py` verifies these relationships and reports
   SHA-256 of the canonical entrypoints, Compose, build-context allowlist,
   public license and lock inputs.

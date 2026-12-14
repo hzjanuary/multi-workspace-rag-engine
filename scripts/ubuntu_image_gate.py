@@ -77,8 +77,24 @@ def verify(variant, evidence, requirements, expected_image, archive_sha):
     os_names = {name for name, _ in os_packages}
     require(len(os_rows) == 1 and len(os_packages) >= 90, "OS inventory is absent or incomplete")
     require(
-        {"bash", "libc6", "ubuntu-keyring", "ca-certificates"} <= os_names,
+        {"bash", "libc6", "libc-bin", "ubuntu-keyring", "ca-certificates"} <= os_names,
         "missing native runtime dependencies",
+    )
+
+    def package_version(name):
+        matches = [
+            (package["Version"], package.get("Release"))
+            for row in os_rows
+            for package in row["Packages"]
+            if canonicalize_name(package["Name"]) == name
+        ]
+        require(len(matches) == 1, f"unexpected {name} package count")
+        return matches[0]
+
+    require(
+        package_version("libc6") == ("2.39", "0ubuntu8.13")
+        and package_version("libc-bin") == ("2.39", "0ubuntu8.13"),
+        "runtime libc pin differs",
     )
     require(
         not any(row.get("Type") in {"node-pkg", "npm", "yarn", "pnpm"} for row in evidence_targets),
