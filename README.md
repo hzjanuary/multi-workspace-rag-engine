@@ -10,6 +10,16 @@ PDF page (TXT/DOCX page is null). Generation is disabled by default.
 
 > **Latest source-only prerelease:** [v0.1.1-source.1](https://github.com/hzjanuary/multi-workspace-rag-engine/releases/tag/v0.1.1-source.1).
 > It provides source archives, not prebuilt images or production clearance.
+> That tag pins the older Ubuntu APT snapshot `20261208T000000Z` and does **not**
+> include the later [Ubuntu glibc fix (USN-9730-1)](https://ubuntu.com/security/notices/USN-9730-1).
+> For local evaluation of the patched Docker recipes, use the reviewed
+> [commit `a9854bbc88b3`](https://github.com/hzjanuary/multi-workspace-rag-engine/commit/a9854bbc88b39fcbfa7d6ba825d08c6ea4618caa),
+> not the prerelease archive. The commit pins snapshot `20261209T000000Z` and
+> `libc6`/`libc-bin` `2.39-0ubuntu8.13` for Core, Qdrant, and the optional UI.
+> All three Linux amd64 image gates and the source checks passed in the
+> [main review run](https://github.com/hzjanuary/multi-workspace-rag-engine/actions/runs/49417574189)
+> for that exact commit. Rerun the existing gates with fresh vulnerability data
+> before relying on a rebuild. This is not an OCI release or a production assurance.
 >
 > **Security notice for the historical v0.1.0 preview.** This is experimental
 > self-hosted source, not a production-certified deployment. Independent CPU/Qdrant
