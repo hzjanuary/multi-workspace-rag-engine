@@ -4,6 +4,7 @@ import re
 import secrets
 import stat
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -13,6 +14,9 @@ from .errors import RagError
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 MODEL_REVISION = "10dbd2f06a8baf40ad285b037edda610c1b9a57c"
 SCHEMA = "onnx-mean-mask-l2-256/chunk-800-100/v1"
+CLOUD_MODEL_ID = "intfloat/multilingual-e5-small"
+CLOUD_KEY_ENV = "RAG_QDRANT_CLOUD_KEY"
+CLOUD_SCHEMA = "qdrant-hosted-e5-prefix-v1/chunk-800-100/v1"
 MAX_FILE = 4 * 1024 * 1024
 
 
@@ -59,6 +63,7 @@ class Settings(BaseModel):
     api_url: str = "http://127.0.0.1:8000"
     qdrant_url: str = "http://127.0.0.1:6333"
     qdrant_key: str | None = Field(default=None, repr=False)
+    embedding_backend: Literal["local-onnx", "qdrant-cloud"] = "local-onnx"
     model_dir: Path | None = None
     model_id: str = MODEL_ID
     model_revision: str = MODEL_REVISION
@@ -102,6 +107,16 @@ class Settings(BaseModel):
                 or u.path not in {"", "/"}
             ):
                 raise ValueError("invalid service URL")
+        if self.embedding_backend == "qdrant-cloud":
+            cloud = urlsplit(self.qdrant_url)
+            if (
+                cloud.scheme != "https"
+                or cloud.port not in {None, 443, 6333}
+                or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.cloud\.qdrant\.io", cloud.hostname or "")
+            ):
+                raise ValueError("Qdrant Cloud embeddings require an HTTPS Managed Cloud URL")
+            if self.qdrant_key is not None or self.model_dir is not None:
+                raise ValueError("Cloud mode requires its own environment key and no local model")
         if self.generation_enabled:
             u = urlsplit(self.provider_url or "")
             local = u.hostname in {"localhost", "127.0.0.1", "::1"}
@@ -122,6 +137,14 @@ class Settings(BaseModel):
 
     @property
     def index_metadata(self) -> dict:
+        if self.embedding_backend == "qdrant-cloud":
+            return {
+                "model_id": CLOUD_MODEL_ID,
+                "revision": "qdrant-hosted",
+                "dimension": self.dimension,
+                "normalization": "qdrant-cosine",
+                "schema": CLOUD_SCHEMA,
+            }
         return {
             "model_id": self.model_id,
             "revision": self.model_revision,
@@ -147,7 +170,7 @@ def load_settings(path: Path | None = None) -> Settings:
         raise RagError("invalid_private_config", 503) from None
 
 
-def initialize(path: Path, state_dir: Path) -> None:
+def initialize(path: Path, state_dir: Path, qdrant_cloud_url: str | None = None) -> None:
     path, state_dir = path.absolute(), state_dir.absolute()
     if path.exists() or path.is_symlink() or state_dir.exists() or state_dir.is_symlink():
         raise RagError("installation_already_exists")
@@ -155,11 +178,21 @@ def initialize(path: Path, state_dir: Path) -> None:
         for parent in item.parents:
             if parent.is_symlink():
                 raise RagError("unsafe_private_path")
+    token = secrets.token_hex(32)
+    settings = (
+        Settings(
+            state_dir=state_dir,
+            owner_token=token,
+            embedding_backend="qdrant-cloud",
+            qdrant_url=qdrant_cloud_url,
+        )
+        if qdrant_cloud_url is not None
+        else Settings(state_dir=state_dir, owner_token=token)
+    )
     os.umask(0o077)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     private_path(path.parent, directory=True)
     state_dir.mkdir(parents=True, mode=0o700)
-    settings = Settings(state_dir=state_dir, owner_token=secrets.token_hex(32))
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump(settings.model_dump(mode="json"), f, indent=2)

@@ -75,9 +75,11 @@ def rank(
 class Service:
     def __init__(self, settings: Settings, *, embedder=None, vectors=None, extractor=None):
         self.settings = settings
-        self.store = Store(settings)
-        self.embedder = embedder if embedder is not None else OnnxEmbedder(settings)
+        self.cloud = settings.embedding_backend == "qdrant-cloud"
         self.vectors = vectors if vectors is not None else Vectors(settings)
+        self.store = Store(settings)
+        # Local weights load lazily; the opt-in cloud route never calls encode.
+        self.embedder = embedder if embedder is not None else OnnxEmbedder(settings)
         self.extractor = extractor if extractor is not None else isolated_extract
         self.worker_lock = threading.Lock()
         self.operation_lock = threading.RLock()
@@ -187,7 +189,11 @@ class Service:
                     ).hex
                     chunk["document"] = job["document"]
                 self.checkpoint(job["id"], "extracted")
-                vectors = self.embedder.encode([c["text"] for c in chunks])
+                vectors = (
+                    [self.vectors.embedding_input(c["text"]) for c in chunks]
+                    if self.cloud
+                    else self.embedder.encode([c["text"] for c in chunks])
+                )
                 self.checkpoint(job["id"], "embedded")
                 # Serialize destructive operations against index side effects and publication.
                 with self.operation_lock:
@@ -289,9 +295,12 @@ class Service:
                 ]
             if not chunks:
                 return {"status": "no_match", "matches": []}
-            dense = self.vectors.search(
-                wid, self.embedder.encode([query])[0], sorted({c["document"] for c in chunks})
+            query_vector = (
+                self.vectors.embedding_input(query, query=True)
+                if self.cloud
+                else self.embedder.encode([query])[0]
             )
+            dense = self.vectors.search(wid, query_vector, sorted({c["document"] for c in chunks}))
             matches = rank(query, chunks, dense, rerank)[:limit]
             for m in matches:
                 m.pop("text")
