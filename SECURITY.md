@@ -59,6 +59,11 @@ acquisition or paid generation, and fixed public error codes. The operator owns
 host/TLS/proxy security, backups, trusted local file permissions and provider policy.
 No Internet exposure is safe merely because these defaults exist.
 
+Cloud embeddings are explicit opt-in and use a separate index and state. They
+send query text and extracted document chunks to a [Qdrant-managed processor](docs/provider-models.md#optional-qdrant-cloud-embeddings-separate-installation).
+Do not use this mode for confidential data without approval of processor/region.
+
+
 Locked dependencies and image digests do not prove vulnerability-free software.
 Keep raw scan findings and review source-preview and image-security decisions
 separately in docs/release/verification.md. Do not bypass scanner failures or disable

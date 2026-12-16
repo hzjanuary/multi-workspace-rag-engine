@@ -13,7 +13,7 @@ from qdrant_client import models
 from .errors import RagError
 from .settings import Settings, private_path
 from .store import Store
-from .vectors import Vectors, collection
+from .vectors import Vectors
 
 
 @contextmanager
@@ -65,7 +65,7 @@ def create(settings: Settings, destination: Path) -> dict:
                 offset, seen = None, set()
                 while True:
                     points, offset = vectors.client.scroll(
-                        collection(wid),
+                        vectors.collection_name(wid),
                         limit=64,
                         offset=offset,
                         with_vectors=True,
@@ -136,7 +136,7 @@ def restore(settings: Settings, source: Path) -> dict:
                 r[0]: r[1:] for r in backup_db.execute("SELECT id,workspace,document FROM chunks")
             }
             for wid in workspaces:
-                if vectors.client.collection_exists(collection(wid)):
+                if vectors.client.collection_exists(vectors.collection_name(wid)):
                     raise RagError("restore_collection_exists")
             points = [
                 json.loads(line) for line in (source / "vectors.jsonl").read_text().splitlines()
@@ -156,7 +156,7 @@ def restore(settings: Settings, source: Path) -> dict:
                 vectors.ensure(wid, create=True)
                 for start in range(0, len(subset), 32):
                     vectors.client.upsert(
-                        collection(wid),
+                        vectors.collection_name(wid),
                         points=[
                             models.PointStruct(id=p["id"], vector=p["vector"], payload=p["payload"])
                             for p in subset[start : start + 32]

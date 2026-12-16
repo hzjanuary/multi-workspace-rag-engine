@@ -51,7 +51,11 @@ def parser():
     )
     commands = root.add_subparsers(dest="command", required=True)
     config = commands.add_parser("config").add_subparsers(dest="action", required=True)
-    config.add_parser("init").add_argument("--state-dir", type=Path, required=True)
+    init = config.add_parser("init")
+    init.add_argument("--state-dir", type=Path, required=True)
+    init.add_argument(
+        "--qdrant-cloud-url", help="Opt in on a fresh installation (HTTPS Managed Cloud)"
+    )
     commands.add_parser("doctor")
     backup = commands.add_parser("backup").add_subparsers(dest="action", required=True)
     backup.add_parser("create").add_argument("--destination", type=Path, required=True)
@@ -86,7 +90,7 @@ def parser():
 
 def execute(args):
     if args.command == "config":
-        initialize(args.config, args.state_dir)
+        initialize(args.config, args.state_dir, args.qdrant_cloud_url)
         return {"status": "initialized", "generation": "disabled"}
     settings = load_settings(args.config)
     if args.command == "backup":
@@ -129,7 +133,9 @@ def execute(args):
         return {
             "status": "ready",
             "generation_enabled": settings.generation_enabled,
-            "model_configured": settings.model_dir is not None,
+            "model_configured": settings.model_dir is not None
+            or settings.embedding_backend == "qdrant-cloud",
+            "embedding_backend": settings.embedding_backend,
         }
     if args.command == "workspace":
         if args.action == "create":

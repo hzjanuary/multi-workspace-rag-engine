@@ -44,7 +44,8 @@ class Store:
         self.settings = settings
         self.path = settings.state_dir / "metadata.sqlite3"
         private_path(settings.state_dir, directory=True)
-        if not self.path.exists():
+        new_db = not self.path.exists()
+        if new_db:
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
             os.close(fd)
         private_path(self.path)
@@ -52,6 +53,25 @@ class Store:
             if (settings.state_dir / (self.path.name + suffix)).is_symlink():
                 raise RagError("unsafe_private_path")
         with self.connect() as db:
+            marker = db.execute(
+                "SELECT name FROM sqlite_schema WHERE type='table' AND name='cloud_embedding_index'"
+            ).fetchone()
+            cloud = settings.embedding_backend == "qdrant-cloud"
+            if (cloud and not (new_db or marker)) or (not cloud and marker):
+                raise RagError("embedding_backend_requires_separate_state", 409)
+            if cloud:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS cloud_embedding_index (schema TEXT NOT NULL UNIQUE)"
+                )
+                schema = settings.index_metadata["schema"]
+                if new_db:
+                    db.execute("INSERT INTO cloud_embedding_index VALUES (?)", (schema,))
+                if [row[0] for row in db.execute("SELECT schema FROM cloud_embedding_index")] != [
+                    schema
+                ]:
+                    raise RagError("index_version_mismatch", 409)
+                db.commit()
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(DDL)
 

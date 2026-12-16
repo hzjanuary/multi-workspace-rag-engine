@@ -110,6 +110,14 @@ use `rag --token-env RAG_WORKSPACE_TOKEN search WORKSPACE_ID 'question'`. The ow
 can administer all workspaces; a capability authorizes exactly one. The owner
 config remains trusted administrative material. See [API contracts](docs/architecture.md).
 
+## Optional Qdrant Cloud embeddings
+
+The self-hosted default still embeds on-device. For a separate evaluation
+installation, opt into [Qdrant-hosted multilingual embeddings](docs/provider-models.md#optional-qdrant-cloud-embeddings-separate-installation)
+with a compatible Free cluster. Confirm the model in the cluster console before
+using it and use only synthetic/public data until cloud processing is approved.
+This path does not change generation settings or reuse the local vector index.
+
 ## Private CPU Docker Compose (Linux amd64 candidate)
 
 This source proposes Ubuntu 24.04 Linux amd64 as the container default. The
