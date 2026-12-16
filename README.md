@@ -8,18 +8,17 @@ dense embeddings, BM25, reciprocal-rank fusion and a deterministic term-coverage
 reranker. Every result identifies the stored document, chunk, source hash and real
 PDF page (TXT/DOCX page is null). Generation is disabled by default.
 
-> **Latest source-only prerelease:** [v0.1.1-source.1](https://github.com/hzjanuary/multi-workspace-rag-engine/releases/tag/v0.1.1-source.1).
-> It provides source archives, not prebuilt images or production clearance.
-> That tag pins the older Ubuntu APT snapshot `20261208T000000Z` and does **not**
-> include the later [Ubuntu glibc fix (USN-9730-1)](https://ubuntu.com/security/notices/USN-9730-1).
-> For local evaluation of the patched Docker recipes, use the reviewed
-> [commit `a9854bbc88b3`](https://github.com/hzjanuary/multi-workspace-rag-engine/commit/a9854bbc88b39fcbfa7d6ba825d08c6ea4618caa),
-> not the prerelease archive. The commit pins snapshot `20261209T000000Z` and
-> `libc6`/`libc-bin` `2.39-0ubuntu8.13` for Core, Qdrant, and the optional UI.
-> All three Linux amd64 image gates and the source checks passed in the
-> [main review run](https://github.com/hzjanuary/multi-workspace-rag-engine/actions/runs/49417574189)
-> for that exact commit. Rerun the existing gates with fresh vulnerability data
-> before relying on a rebuild. This is not an OCI release or a production assurance.
+> **Latest source-only prerelease:** [v0.1.1-source.2](https://github.com/hzjanuary/multi-workspace-rag-engine/releases/tag/v0.1.1-source.2).
+> It provides source archives only, not prebuilt images or production clearance.
+> The tag pins Ubuntu APT snapshot `20261209T000000Z` and `libc6`/`libc-bin`
+> `2.39-0ubuntu8.13` for Core, Qdrant, and the optional UI
+> ([USN-9730-1](https://ubuntu.com/security/notices/USN-9730-1)).
+> Source checks and all three Linux amd64 image gates passed in the
+> [exact-release-commit CI](https://github.com/hzjanuary/multi-workspace-rag-engine/actions/runs/49745619368).
+> Rerun existing gates with fresh vulnerability data before relying on a rebuild.
+>
+> The historical [v0.1.1-source.1](https://github.com/hzjanuary/multi-workspace-rag-engine/releases/tag/v0.1.1-source.1)
+> archive pins `20261208T000000Z` and does not include this glibc fix.
 >
 > **Security notice for the historical v0.1.0 preview.** This is experimental
 > self-hosted source, not a production-certified deployment. Independent CPU/Qdrant
@@ -166,9 +165,10 @@ Deterministic tests forbid network access and inject fixtures through Python onl
 Fixtures are never selectable production models/providers. The independent campaign
 at [run 41040402221](https://github.com/hzjanuary/multi-workspace-rag-engine/actions/runs/41040402221)
 passed all 41 real CPU/Qdrant checks at runtime source
-`287212be8f5683221d2449158331e59d4c639c15`. RAG-20 is PASS; overall SPEC-001 remains
-**22 PASS / one FAIL / one BLOCKED**, including image-security FAIL and live
-generation BLOCKED. The complete CI workflow is not green.
+`287212be8f5683221d2449158331e59d4c639c15`. RAG-20 passed; that historical
+SPEC-001 snapshot was **22 PASS / one FAIL / one BLOCKED**, with image-security
+failure on the Debian-era baseline and live generation blocked. This was not
+rerun as an independent 41-case campaign at the `v0.1.1-source.2` commit.
 
 `scripts/isolated_acceptance.py` downloads nothing and uses a preinstalled model.
 It tests actual images, Qdrant, crash/outage and independent backup/restore with
