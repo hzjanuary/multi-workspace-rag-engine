@@ -110,6 +110,12 @@ use `rag --token-env RAG_WORKSPACE_TOKEN search WORKSPACE_ID 'question'`. The ow
 can administer all workspaces; a capability authorizes exactly one. The owner
 config remains trusted administrative material. See [API contracts](docs/architecture.md).
 
+## Optional cloud embeddings
+
+The supported default is local ONNX embeddings with private Qdrant; it needs no embedding API key. [Qdrant Cloud Inference](https://qdrant.tech/documentation/cloud/inference/) is an optional architecture, not enabled on `main`. A [draft implementation](https://github.com/hzjanuary/multi-workspace-rag-engine/pull/7) explores Qdrant-hosted multilingual E5. [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/models/bge-m3/) is another possible embedding provider while keeping Qdrant self-hosted; that integration is not implemented here.
+
+Cloud mode sends text to the chosen provider to embed it. Check data-handling terms and free-tier eligibility, and build a separate index from source documents. Do not mix vectors across models, even if the dimensions match.
+
 ## Private CPU Docker Compose (Linux amd64 candidate)
 
 This source proposes Ubuntu 24.04 Linux amd64 as the container default. The
