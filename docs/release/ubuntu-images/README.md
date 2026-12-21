@@ -27,7 +27,9 @@ podman build --format docker --platform linux/amd64 \
 ```
 
 The exact Ubuntu base, uv, official Qdrant image, and trust-bootstrap base are
-pinned by OCI digest. The Canonical APT snapshot is `20261209T000000Z`. The
+pinned by OCI digest. The Canonical APT snapshot is `20261217T000000Z`. All three images
+explicitly install and verify Noble `login` and `passwd` at
+`1:4.13+dfsg1-4ubuntu3.4` (USN-9867-1). The
 Noble runtime `libc6` and `libc-bin` packages are pinned to the
 Canonical-published `2.39-0ubuntu8.13` from USN-9730-1, and the Noble libunwind8
 version remains `1.6.2-3build1.1`. APT signature and TLS validation remain
