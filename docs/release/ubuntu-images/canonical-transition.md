@@ -14,8 +14,8 @@ generative LLM answering. Previously consumed RAG attempts stay consumed.
   `Dockerfile.ui` and `Dockerfile.qdrant` byte-match their reviewed optional
   recipes. The locked Python dependencies and exact upstream native Qdrant
   executable, SPDX, license and configs are unchanged. The reviewed Noble APT
-  snapshot and its exact `libc6`/`libc-bin` security pins are the only packaging
-  refresh from USN-9730-1.
+  snapshot retains the exact `libc6`/`libc-bin` security pins from
+  USN-9730-1 and adds exact `login`/`passwd` pins from USN-9867-1.
   `scripts/ubuntu_canonical_inputs.py` verifies these relationships and reports
   SHA-256 of the canonical entrypoints, Compose, build-context allowlist,
   public license and lock inputs.

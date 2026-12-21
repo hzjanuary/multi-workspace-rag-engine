@@ -2,10 +2,22 @@
 FROM docker.io/qdrant/qdrant:v1.20.3@sha256:688a2aad51c5d5321b475f797ba54d706c712988b80a20d4a56bc70b321f3649 AS qdrant-origin
 FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS bootstrap-certs
 FROM docker.io/library/ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
-ARG UBUNTU_APT_SNAPSHOT=20261209T000000Z
+ARG UBUNTU_APT_SNAPSHOT=20261217T000000Z
 ARG SOURCE_REVISION=unverified
 LABEL org.opencontainers.image.revision=$SOURCE_REVISION       org.opencontainers.image.title="Workspace RAG Qdrant Ubuntu experiment"
-RUN --mount=type=bind,from=bootstrap-certs,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/bootstrap-ca-certificates.crt,ro     apt-get --snapshot "$UBUNTU_APT_SNAPSHOT" -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt update  && DEBIAN_FRONTEND=noninteractive apt-get --snapshot "$UBUNTU_APT_SNAPSHOT"     -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt install -y --no-install-recommends     bash ca-certificates tzdata libgcc-s1 libunwind8=1.6.2-3build1.1 libc6=2.39-0ubuntu8.13 libc-bin=2.39-0ubuntu8.13  && test -s /etc/ssl/certs/ca-certificates.crt && test -s /var/lib/dpkg/status  && dpkg-query -W bash ca-certificates tzdata libc6 libc-bin libgcc-s1 libunwind8  && test "$(dpkg-query -W -f='${Version}' libc6)" = "2.39-0ubuntu8.13" && test "$(dpkg-query -W -f='${Version}' libc-bin)" = "2.39-0ubuntu8.13"  && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,from=bootstrap-certs,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/bootstrap-ca-certificates.crt,ro \
+    apt-get --snapshot "$UBUNTU_APT_SNAPSHOT" -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt update \
+ && DEBIAN_FRONTEND=noninteractive apt-get --snapshot "$UBUNTU_APT_SNAPSHOT" \
+    -o Acquire::https::CaInfo=/tmp/bootstrap-ca-certificates.crt install -y --no-install-recommends \
+    bash ca-certificates tzdata libgcc-s1 libunwind8=1.6.2-3build1.1 libc6=2.39-0ubuntu8.13 libc-bin=2.39-0ubuntu8.13 \
+    login=1:4.13+dfsg1-4ubuntu3.4 passwd=1:4.13+dfsg1-4ubuntu3.4 \
+ && test -s /etc/ssl/certs/ca-certificates.crt \
+ && test -s /var/lib/dpkg/status \
+ && dpkg-query -W bash ca-certificates tzdata libc6 libc-bin libgcc-s1 libunwind8 \
+ && test "$(dpkg-query -W -f='${Version}' libc6)" = "2.39-0ubuntu8.13" && test "$(dpkg-query -W -f='${Version}' libc-bin)" = "2.39-0ubuntu8.13" \
+ && test "$(dpkg-query -W -f='${Version}' login)" = "1:4.13+dfsg1-4ubuntu3.4" \
+ && test "$(dpkg-query -W -f='${Version}' passwd)" = "1:4.13+dfsg1-4ubuntu3.4" \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 qdrant && useradd --uid 10001 --gid 10001 --no-create-home qdrant  && install -d -o qdrant -g qdrant -m 0700 /qdrant/storage /qdrant/snapshots
 WORKDIR /qdrant
 COPY --from=qdrant-origin /qdrant/qdrant /qdrant/qdrant
