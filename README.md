@@ -60,15 +60,15 @@ The screenshot is a genuine desktop Chromium capture of the Streamlit client
 running locally on the [synthetic example corpus](examples/README.md), with
 CPU ONNX MiniLM and Qdrant 1.20.3.
 
-![Workspace RAG sidebar and search chat with a cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/979bd70d7986f8b11e479365e293c7c5f983e230/rag-engine/overview.png)
+![Workspace RAG sidebar and search chat with a cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/overview.png)
 
 <details>
 <summary>Watch the 16-second walkthrough</summary>
 
-![The real Workspace RAG interface selects and indexes a document, then searches and opens a citation](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/979bd70d7986f8b11e479365e293c7c5f983e230/rag-engine/usage.gif)
+![The real Workspace RAG interface selects and indexes a document, then searches and opens a citation](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/usage.gif)
 
-The GIF uses real browser frames, with zoom and cursor highlights added to
-make the controls easier to follow.
+The GIF uses real browser frames, with 24 fps camera and cursor motion,
+subtle ripples on actual clicks, and pauses to show upload and indexing.
 
 </details>
 
