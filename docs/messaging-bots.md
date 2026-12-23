@@ -36,7 +36,7 @@ body and rate limits; the adapter has its own limits but is not a DDoS service.
 
 ## Configure on loopback (owner only)
 
-For the optional **Messaging integrations** sidebar, run Streamlit as a
+For the optional **Telegram** and **Discord** sections in the **Settings** dialog, run Streamlit as a
 trusted local UI on the same host/network namespace as the adapter:
 
 ```bash
@@ -44,7 +44,7 @@ RAG_BOT_SETTINGS=1 uv run --frozen --extra ui streamlit run app.py --server.addr
 ```
 
 Open the UI locally and connect with the same core owner token. Select the
-workspace, open **Messaging integrations**, and choose Telegram or Discord.
+workspace, open **Settings**, and choose **Telegram** or **Discord**.
 Enter a separate scoped workspace capability and the platform secret or key,
 then enter one allowlist row per line with space-separated decimal IDs. Use
 `user_id chat_id` for Telegram or `user_id guild_id channel_id` for Discord.
@@ -55,7 +55,7 @@ and stored credentials are not read back.
 
 The UI flag defaults to off. It always connects server-side to the fixed
 `http://127.0.0.1:8002` adapter, ignores proxy settings and does not follow
-redirects. Scoped workspace logins cannot see or edit these controls. Do not
+redirects. Scoped workspace logins can use **Connection** but cannot see or edit bot controls. Closing **Settings** does not clear the active chat. Changing credentials or disconnecting does. Do not
 enable owner settings in a publicly accessible Streamlit instance.
 
 Alternatively, use the existing RAG owner bearer for these *local* endpoints:

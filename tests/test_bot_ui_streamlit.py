@@ -12,10 +12,11 @@ SCOPED = secrets.token_hex(32)
 SECRET = secrets.token_urlsafe(32)
 OWNER_APP = """
 import streamlit as st
-from rag_core.bot_ui import render_bot_settings
-st.sidebar.header("Workspace")
-with st.sidebar:
-    render_bot_settings(st.session_state["session_credential"], "a" * 32, "demo")
+from rag_core.bot_ui import owner_bot_status, render_bot_settings
+statuses = owner_bot_status(st.session_state["session_credential"])
+if statuses is not None:
+    platform = st.selectbox("Platform", ("telegram", "discord"))
+    render_bot_settings(platform, statuses[platform], "a" * 32, "demo")
 """
 
 
@@ -74,7 +75,7 @@ def test_scoped_login_cannot_view_or_edit_admin_settings(demo):
     app.session_state["session_credential"] = SCOPED
     app.run()
     assert not app.exception
-    assert not app.expander and not app.text_input and not app.button
+    assert not app.selectbox and not app.text_input and not app.button
     assert not api.operations
 
 
@@ -85,7 +86,7 @@ def test_owner_save_replacement_clears_secret_widgets_on_success_and_failure(dem
     app.session_state["session_credential"] = OWNER
     app.run()
     assert not app.exception
-    assert app.expander[0].label == "Messaging integrations"
+    assert app.subheader[0].value == "Telegram integration"
     assert not app.checkbox[0].value
     assert all(widget.proto.type == 1 for widget in app.text_input)
     app.text_input[0].set_value(SCOPED)
@@ -118,3 +119,81 @@ def test_remove_requires_confirmation_and_discord_shows_unavailable(demo):
     app.selectbox[0].select("discord").run()
     assert "Adapter unavailable" in [item.value for item in app.caption]
     assert app.checkbox[0].proto.disabled and len(app.button) == 1
+
+
+@pytest.fixture
+def full_app(demo, monkeypatch):
+    framework = pytest.importorskip("streamlit.testing.v1")
+    from pathlib import Path
+
+    from rag_core import ui_client
+
+    class MockCore:
+        def __init__(self, _url, token):
+            if token not in {OWNER, SCOPED}:
+                raise ui_client.UiError("That access token is invalid or expired.", 401)
+            self.token = token
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def workspaces(self):
+            return {WORKSPACE: "demo"}
+
+        def documents(self, _wid):
+            return []
+
+    monkeypatch.setattr(ui_client, "WorkspaceApi", MockCore)
+    monkeypatch.setenv("RAG_BOT_SETTINGS", "1")
+    return framework.AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
+
+
+def _button(app, label):
+    return next(button for button in app.button if button.label == label)
+
+
+def test_guest_connection_modal_then_owner_settings_preserve_chat(full_app):
+    app = full_app.run()
+    assert not app.exception
+    assert not app.text_input and not app.segmented_control
+    _button(app, "Connect to workspace").click().run()
+    assert app.text_input[0].label == "Workspace access token"
+    assert not app.segmented_control
+    app.text_input[0].set_value(OWNER)
+    _button(app, "Connect").click().run()
+    assert not app.exception
+    assert not app.text_input and "settings_open" not in app.session_state
+    app.session_state["workspace_threads"] = {
+        WORKSPACE: [{"query": "Keep my active chat", "matches": []}]
+    }
+    _button(app, "Settings").click().run()
+    assert app.session_state["settings_open"]
+    assert app.segmented_control[0].options == ["Connection", "Telegram", "Discord"]
+    assert len(app.chat_message) == 2
+    app.segmented_control[0].set_value("Telegram").run()
+    assert app.subheader[-1].value == "Telegram integration"
+    _button(app, "Close").click().run()
+    assert not app.segmented_control
+    assert app.session_state["workspace_threads"][WORKSPACE][0]["query"] == "Keep my active chat"
+    assert len(app.chat_message) == 2
+
+
+def test_scoped_session_settings_only_show_connection_and_failed_rotation_preserves_chat(full_app):
+    app = full_app
+    app.session_state["session_credential"] = SCOPED
+    app.session_state["workspace_threads"] = {
+        WORKSPACE: [{"query": "Existing scoped message", "matches": []}]
+    }
+    app.run()
+    _button(app, "Settings").click().run()
+    assert not app.segmented_control
+    assert app.text_input[0].label == "Workspace access token"
+    app.text_input[0].set_value("invalid")
+    _button(app, "Replace token").click().run()
+    assert app.error[-1].value == "That access token is invalid or expired."
+    assert app.text_input[0].value == ""
+    assert app.session_state["session_credential"] == SCOPED
+    assert len(app.chat_message) == 2

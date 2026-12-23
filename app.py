@@ -57,10 +57,12 @@ def connect() -> None:
         with WorkspaceApi(API_URL, token) as api:
             api.workspaces()
     except UiError as exc:
-        st.session_state["signin_notice"] = str(exc)
+        st.session_state["connection_notice"] = str(exc)
     else:
-        clear_session()
-        st.session_state["session_credential"] = token
+        if token != st.session_state.get("session_credential"):
+            clear_session()
+            st.session_state["session_credential"] = token
+        st.session_state["connection_accepted"] = True
 
 
 def handle_access_error(exc: UiError) -> None:
@@ -76,6 +78,74 @@ def sidebar_brand() -> None:
         st.markdown("## Workspace RAG")
 
 
+def open_settings() -> None:
+    st.session_state["settings_open"] = True
+
+
+def clear_settings() -> None:
+    for key in list(st.session_state):
+        if key.startswith(("bot_", "settings_", "connection_")) or key == "access_token_entry":
+            del st.session_state[key]
+
+
+@st.dialog("Settings", width="medium", on_dismiss=clear_settings)
+def settings_dialog(wid: str | None = None, workspace: str | None = None) -> None:
+    if st.session_state.pop("connection_accepted", False):
+        clear_settings()
+        st.rerun()
+    token = st.session_state.get("session_credential")
+    statuses = None
+    if BOT_SETTINGS_ENABLED and token:
+        from rag_core.bot_ui import owner_bot_status
+
+        statuses = owner_bot_status(token)
+    section = "Connection"
+    if statuses is not None:
+        section = (
+            st.segmented_control(
+                "Settings section",
+                ("Connection", "Telegram", "Discord"),
+                default="Connection",
+                selection_mode="single",
+                key="settings_section",
+            )
+            or "Connection"
+        )
+    if section == "Connection":
+        st.subheader("RAG connection", anchor=False)
+        st.write("Connected to the workspace API." if token else "Connect to the workspace API.")
+        st.caption(
+            "The server sets the API address. This token opens your workspace; it is not a model provider key."
+        )
+        if token:
+            st.caption("Changing to a different token clears this session’s chat history.")
+        with st.form("connection_form", border=False, clear_on_submit=True):
+            st.text_input(
+                "Workspace access token",
+                key="access_token_entry",
+                type="password",
+                max_chars=64,
+                autocomplete="off",
+                help="Enter an owner token or a scoped workspace capability.",
+            )
+            st.form_submit_button(
+                "Replace token" if token else "Connect", type="primary", on_click=connect
+            )
+        if notice := st.session_state.pop("connection_notice", None):
+            st.error(notice)
+    elif statuses is not None:
+        from rag_core.bot_ui import render_bot_settings
+
+        platform = "telegram" if section == "Telegram" else "discord"
+        render_bot_settings(platform, statuses[platform], wid, workspace)
+    if token and section == "Connection" and st.button("Disconnect"):
+        clear_session()
+        st.rerun()
+    if st.button("Close", key="settings_close"):
+        clear_settings()
+        st.rerun()
+
+
 def login() -> None:
     with st.sidebar:
         sidebar_brand()
@@ -83,15 +153,9 @@ def login() -> None:
     st.badge("LOCAL KNOWLEDGE BASE", color="blue")
     st.title("Workspace RAG", anchor=False)
     st.write("Search your documents and inspect the passages behind each result.")
-    with st.form("capability_login", border=True):
-        st.text_input(
-            "Access token",
-            key="access_token_entry",
-            type="password",
-            autocomplete="off",
-            help="Use a workspace capability or your owner token to switch among authorized workspaces.",
-        )
-        st.form_submit_button("Connect", type="primary", on_click=connect)
+    st.button("Connect to workspace", type="primary", on_click=open_settings)
+    if st.session_state.get("settings_open"):
+        settings_dialog()
     if st.session_state.get("signin_notice"):
         st.error(st.session_state["signin_notice"])
 
@@ -202,6 +266,9 @@ def thread(api, wid: str, workspace: str, history: list[dict]) -> None:
 
 
 def render() -> None:
+    if st.session_state.get("connection_accepted"):
+        # A full rerun can follow an accepted token instead of a fragment rerun.
+        clear_settings()
     st.set_page_config(page_title="Workspace RAG", layout="centered", initial_sidebar_state="auto")
     st.html(STYLES)
     token = st.session_state.get("session_credential")
@@ -219,7 +286,9 @@ def render() -> None:
             if not workspaces:
                 with st.sidebar:
                     sidebar_brand()
-                    st.button("Disconnect", on_click=clear_session)
+                    st.button("Settings", width="stretch", on_click=open_settings)
+                    if st.session_state.get("settings_open"):
+                        settings_dialog()
                 st.title("No authorized workspaces", anchor=False)
                 st.info("Ask the workspace owner for access, or create a workspace with the CLI.")
                 return
@@ -233,13 +302,13 @@ def render() -> None:
                 st.divider()
                 manage_documents(api, wid, api.documents(wid), jobs)
                 st.divider()
-                if BOT_SETTINGS_ENABLED:
-                    from rag_core.bot_ui import render_bot_settings
-
-                    render_bot_settings(token, wid, workspaces[wid])
                 st.caption("Local search · Session-only chat history")
-                st.button("Disconnect", on_click=clear_session)
+                st.button(
+                    "Settings", icon=":material/settings:", width="stretch", on_click=open_settings
+                )
             thread(api, wid, workspaces[wid], history)
+            if st.session_state.get("settings_open"):
+                settings_dialog(wid, workspaces[wid])
     except UiError as exc:
         handle_access_error(exc)
         st.error(str(exc))
