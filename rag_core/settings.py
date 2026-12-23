@@ -65,6 +65,7 @@ class Settings(BaseModel):
     dimension: int = 384
     schema_version: str = SCHEMA
     generation_enabled: bool = False
+    document_review_required: bool = False
     provider_url: str | None = None
     provider_model: str | None = None
     provider_key_env: str = "RAG_PROVIDER_KEY"
