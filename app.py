@@ -173,7 +173,8 @@ def thread(api, wid: str, workspace: str, history: list[dict]) -> None:
         st.caption("DOCUMENT WORKSPACE")
         st.title(workspace, anchor=False)
         st.badge("Retrieval only", color="blue", help="Generative answers are not used in this UI.")
-    if not history:
+    query = st.chat_input("Search this workspace", max_chars=1000, key=f"query_{wid}")
+    if not history and not (query and query.strip()):
         with st.container(key="welcome", border=True):
             st.subheader("What are you looking for?", anchor=False)
             st.write("Search your workspace and jump straight to the passages that match.")
@@ -183,7 +184,6 @@ def thread(api, wid: str, workspace: str, history: list[dict]) -> None:
             st.text(entry["query"])
         with st.chat_message("assistant", avatar="🔎"):
             citations(entry["matches"])
-    query = st.chat_input("Search this workspace", max_chars=1000, key=f"query_{wid}")
     if query and query.strip():
         with st.chat_message("user"):
             st.text(query.strip())
