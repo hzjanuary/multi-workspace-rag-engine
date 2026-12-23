@@ -12,6 +12,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from .conversation_api import register_history
+from .conversations import ConversationStore
 from .errors import RagError
 from .generation import Generator
 from .service import Service
@@ -41,6 +43,7 @@ def create_app(
     settings = settings or load_settings()
     service = service or Service(settings)
     generator = Generator(settings)
+    history = ConversationStore(settings)
     stop = threading.Event()
 
     @asynccontextmanager
@@ -55,9 +58,14 @@ def create_app(
             except BlockingIOError:
                 raise RagError("single_instance_required", 503) from None
             service.recover()
+            history.prune_expired()
 
             def work():
+                next_history_cleanup = time.monotonic() + 60
                 while not stop.is_set():
+                    if time.monotonic() >= next_history_cleanup:
+                        history.periodic_cleanup()
+                        next_history_cleanup = time.monotonic() + 60
                     if not service.run_one():
                         stop.wait(0.2)
 
@@ -169,7 +177,9 @@ def create_app(
 
     @app.delete("/workspaces/{wid}")
     def delete_workspace(wid: str, confirm: str, p: str = Depends(principal)):
-        service.delete_workspace(p, wid, confirm)
+        with service.operation_lock:
+            service.delete_workspace(p, wid, confirm)
+            history.delete_workspace(wid)
         return {"status": "deleted"}
 
     @app.post("/workspaces/{wid}/documents", status_code=202)
@@ -243,4 +253,5 @@ def create_app(
     def events(wid: str, p: str = Depends(principal)):
         return service.store.events(p, wid)
 
+    register_history(app, service, history, principal)
     return app

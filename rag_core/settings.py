@@ -66,6 +66,7 @@ class Settings(BaseModel):
     schema_version: str = SCHEMA
     generation_enabled: bool = False
     document_review_required: bool = False
+    conversation_retention_days: int = Field(default=0, ge=0, le=30, strict=True)
     provider_url: str | None = None
     provider_model: str | None = None
     provider_key_env: str = "RAG_PROVIDER_KEY"

@@ -79,3 +79,11 @@ Retrieved content remains lower-trust data in a separate JSON user message. Retu
 citation IDs must belong to authorized persisted chunks, with explicit in-answer
 markers. This verifies citation membership, not factual entailment. See provider
 docs for ceilings and limitations. No prompt/answer traces are stored.
+
+
+## Optional private conversation storage
+
+The [conversation history API](conversation-history.md) is disabled by default,
+requires a second per-conversation secret in addition to workspace authorization,
+and stores only explicitly submitted turns. It does not append to or read from
+the search or generation pipeline.
