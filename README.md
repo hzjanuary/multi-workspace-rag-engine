@@ -56,21 +56,10 @@ Choose a workspace and manage TXT, PDF, or DOCX uploads in the sidebar. Search
 in the session-only chat and open **Sources** to inspect the matching passage
 and its citation. This interface retrieves evidence without generating answers.
 
-The screenshot is a genuine desktop Chromium capture of the Streamlit client
-running locally on the [synthetic example corpus](examples/README.md), with
-CPU ONNX MiniLM and Qdrant 1.20.3.
+![Workspace RAG walkthrough: select and index a document, search from the chat, and open a source citation](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/usage.gif)
 
-![Workspace RAG sidebar and search chat with a cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/overview.png)
-
-<details>
-<summary>Watch the 16-second walkthrough</summary>
-
-![The real Workspace RAG interface selects and indexes a document, then searches and opens a citation](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/usage.gif)
-
-The GIF uses real browser frames, with 24 fps camera and cursor motion,
-subtle ripples on actual clicks, and pauses to show upload and indexing.
-
-</details>
+Recorded in the local Streamlit app using synthetic documents, CPU ONNX embeddings,
+and Qdrant. The demo does not call a hosted model.
 
 ## Local first run (Linux, Python 3.12)
 
