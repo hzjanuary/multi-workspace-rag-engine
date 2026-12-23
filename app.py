@@ -16,7 +16,7 @@ STYLES = """
 .st-key-sidebar_brand h2 { font-size: 1.4rem; padding: .1rem 0 .2rem; letter-spacing: -.035em; }
 .st-key-sidebar_brand p { font-size: .75rem; }
 .st-key-capability_login { max-width: 30rem; }
-[data-testid="stMainBlockContainer"] { max-width: 54rem; padding-top: 3.25rem; }
+[data-testid="stMainBlockContainer"] { max-width: 54rem; padding-top: 4.55rem; }
 .st-key-workspace_header { padding-bottom: .85rem; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 .st-key-workspace_header h1 { font-size: clamp(1.8rem, 3.8vw, 2.6rem); line-height: 1.1; letter-spacing: -.052em; }
 .st-key-welcome { padding: clamp(.65rem, 2vw, 1.5rem); }
@@ -38,7 +38,7 @@ STYLES = """
 [data-testid="stChatInput"] { border-radius: 16px; }
 [data-testid="stChatInput"] textarea { font-size: 16px; }
 @media (max-width: 640px) {
-    [data-testid="stMainBlockContainer"] { padding: 3.15rem 1.0rem 1.25rem; }
+    [data-testid="stMainBlockContainer"] { padding: 4.25rem 1.0rem 1.25rem; }
     [data-testid="stChatMessage"] { padding: .75rem; }
 }
 </style>
