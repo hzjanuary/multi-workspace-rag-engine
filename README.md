@@ -50,24 +50,21 @@ CLI, API title, image tags and private config/storage names remain compatible.
 See the [reference audit and rename/retirement review](docs/maintenance/repository-rebranding.md);
 v0.1.0 and original campaign records retain their historical identities.
 
-## CLI walkthrough
+## Search in the web UI
 
-A local run with the pinned CPU ONNX MiniLM model and a disposable Qdrant 1.20.3
-server. The CLI ingests the [synthetic example corpus](examples/README.md), returns
-the orchard passage with its chunk citation, and finds no match in a second,
-empty workspace. Generation stays disabled throughout.
+This is the optional Streamlit client running locally in Chromium. It searches the
+[synthetic example corpus](examples/README.md) with the pinned CPU ONNX MiniLM
+model and Qdrant 1.20.3. The result shows the orchard passage and its source citation.
+The workspace capability is masked; answer generation is disabled.
 
-![RAG CLI result showing the cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/rag-engine/overview.png)
+![Workspace RAG search results for the synthetic orchard document](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/rag-engine/overview.png)
 
 <details>
-<summary>Watch the animated CLI walkthrough</summary>
+<summary>Watch the search in the web UI</summary>
 
-![The RAG CLI creates a workspace, indexes two files, verifies the cited hit, and checks an empty workspace](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/rag-engine/usage.gif)
+![The Workspace RAG client searches for rainwater storage and displays the cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/rag-engine/usage.gif)
 
 </details>
-
-These are reformatted CLI excerpts, not mock output. Workspace and job variables
-stand in for server-issued IDs; citation IDs are shortened and credentials are omitted.
 
 ## Local first run (Linux, Python 3.12)
 
