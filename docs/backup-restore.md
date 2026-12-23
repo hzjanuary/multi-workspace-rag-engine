@@ -41,6 +41,11 @@ snapshot. It omits unpublished orphan vectors, includes queued job input and job
 history, and requires exclusive writers for the whole operation. Never run other
 Qdrant writers directly against this installation while backing up.
 
+[Optional conversation history](conversation-history.md) lives in a separate
+private file and is not part of this backup. Use a fresh restore directory: the
+restore command refuses an existing conversation database so that restored
+workspaces cannot reattach previously saved sessions.
+
 Restore requires a newly initialized empty SQLite installation and no colliding
 workspace collections in the target Qdrant. It checks file hashes, SQLite integrity,
 embedding metadata, complete chunk-ID coverage and vector dimensions before

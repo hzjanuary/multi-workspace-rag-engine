@@ -10,6 +10,7 @@ from pathlib import Path
 
 from qdrant_client import models
 
+from .conversations import HISTORY_FILENAME
 from .errors import RagError
 from .settings import Settings, private_path
 from .store import Store
@@ -116,6 +117,9 @@ def restore(settings: Settings, source: Path) -> dict:
         if hashlib.sha256(content).hexdigest() != manifest["files"].get(name):
             raise RagError("backup_integrity_error")
     with offline(settings):
+        history = settings.state_dir / HISTORY_FILENAME
+        if history.exists() or history.is_symlink():
+            raise RagError("restore_requires_fresh_conversation_state", 409)
         store, vectors = Store(settings), Vectors(settings)
         with store.connect() as db:
             if (
