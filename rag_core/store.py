@@ -34,6 +34,16 @@ CREATE INDEX IF NOT EXISTS job_queue ON jobs(state,created);
 CREATE INDEX IF NOT EXISTS chunk_scope ON chunks(workspace,document);
 """
 
+# This table is both the versioned review schema and the durable opt-in marker.
+# Merely upgrading without opt-in never creates it or changes existing rows.
+DOCUMENT_REVIEW_V1 = """
+CREATE TABLE IF NOT EXISTS document_reviews_v1 (
+ workspace TEXT NOT NULL, document TEXT NOT NULL,
+ state TEXT NOT NULL CHECK (state IN ('approved','revoked')), updated REAL NOT NULL,
+ PRIMARY KEY(workspace,document),
+ FOREIGN KEY(workspace,document) REFERENCES documents(workspace,id) ON DELETE CASCADE);
+"""
+
 
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
@@ -54,6 +64,20 @@ class Store:
         with self.connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(DDL)
+            review_initialized = self.review_initialized(db)
+            if review_initialized and not settings.document_review_required:
+                raise RagError("document_review_config_required", 409)
+            if settings.document_review_required and not review_initialized:
+                db.executescript(DOCUMENT_REVIEW_V1)
+
+    @staticmethod
+    def review_initialized(db: sqlite3.Connection) -> bool:
+        return (
+            db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_reviews_v1'"
+            ).fetchone()
+            is not None
+        )
 
     @contextmanager
     def connect(self):
