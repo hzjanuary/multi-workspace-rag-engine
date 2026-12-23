@@ -50,6 +50,25 @@ CLI, API title, image tags and private config/storage names remain compatible.
 See the [reference audit and rename/retirement review](docs/maintenance/repository-rebranding.md);
 v0.1.0 and original campaign records retain their historical identities.
 
+## CLI walkthrough
+
+A local run with the pinned CPU ONNX MiniLM model and a disposable Qdrant 1.20.3
+server. The CLI ingests the [synthetic example corpus](examples/README.md), returns
+the orchard passage with its chunk citation, and finds no match in a second,
+empty workspace. Generation stays disabled throughout.
+
+![RAG CLI result showing the cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/rag-engine/overview.png)
+
+<details>
+<summary>Watch the animated CLI walkthrough</summary>
+
+![The RAG CLI creates a workspace, indexes two files, verifies the cited hit, and checks an empty workspace](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/5aca1d810e5652228ac7bd5f9f17c0727baf44ed/rag-engine/usage.gif)
+
+</details>
+
+These are reformatted CLI excerpts, not mock output. Workspace and job variables
+stand in for server-issued IDs; citation IDs are shortened and credentials are omitted.
+
 ## Local first run (Linux, Python 3.12)
 
 Use Python 3.12 and [uv](https://docs.astral.sh/uv/) (verified CI uses uv 0.9.7), then:
