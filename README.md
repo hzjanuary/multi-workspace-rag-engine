@@ -54,8 +54,12 @@ v0.1.0 and original campaign records retain their historical identities.
 
 This is the optional Streamlit client running locally in Chromium. It searches the
 [synthetic example corpus](examples/README.md) with the pinned CPU ONNX MiniLM
-model and Qdrant 1.20.3. The result shows the orchard passage and its source citation.
-The workspace capability is masked; answer generation is disabled.
+model and Qdrant 1.20.3. The screenshot records an earlier version of the local
+retrieval flow. The current client uses a workspace and document sidebar, a session-only search thread, and
+compact source citations. Use a workspace capability for one workspace, or an
+owner token to choose among authorized workspaces. Upload TXT, PDF, or DOCX in the
+sidebar and refresh its indexing status there. Generative answers are not used
+in this interface.
 
 ![Workspace RAG search results for the synthetic orchard document](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/rag-engine/overview.png)
 
