@@ -290,7 +290,7 @@
     },
     {
       "name": "pypdf",
-      "version": "6.21.4",
+      "version": "7.2.0",
       "license": "BSD-3-Clause",
       "approved": true,
       "metadata_url": "Bug Reports, https://github.com/py-pdf/pypdf/issues"
