@@ -52,21 +52,23 @@ v0.1.0 and original campaign records retain their historical identities.
 
 ## Search in the web UI
 
-This is the optional Streamlit client running locally in Chromium. It searches the
-[synthetic example corpus](examples/README.md) with the pinned CPU ONNX MiniLM
-model and Qdrant 1.20.3. The screenshot records an earlier version of the local
-retrieval flow. The current client uses a workspace and document sidebar, a session-only search thread, and
-compact source citations. Use a workspace capability for one workspace, or an
-owner token to choose among authorized workspaces. Upload TXT, PDF, or DOCX in the
-sidebar and refresh its indexing status there. Generative answers are not used
-in this interface.
+Choose a workspace and manage TXT, PDF, or DOCX uploads in the sidebar. Search
+in the session-only chat and open **Sources** to inspect the matching passage
+and its citation. This interface retrieves evidence without generating answers.
 
-![Workspace RAG search results for the synthetic orchard document](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/rag-engine/overview.png)
+The screenshot is a genuine desktop Chromium capture of the Streamlit client
+running locally on the [synthetic example corpus](examples/README.md), with
+CPU ONNX MiniLM and Qdrant 1.20.3.
+
+![Workspace RAG sidebar and search chat with a cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/overview.png)
 
 <details>
-<summary>Watch the search in the web UI</summary>
+<summary>Watch the 16-second walkthrough</summary>
 
-![The Workspace RAG client searches for rainwater storage and displays the cited orchard passage](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/e4cd0da6e29ec554a0a50afc187d063313eb1b9c/rag-engine/usage.gif)
+![The real Workspace RAG interface selects and indexes a document, then searches and opens a citation](https://raw.githubusercontent.com/hzjanuary/oss-demo-media/9cd1111cdfc53f72e4d13dab6840ffed2bc701f1/rag-engine/usage.gif)
+
+The GIF uses real browser frames, with 24 fps camera and cursor motion,
+subtle ripples on actual clicks, and pauses to show upload and indexing.
 
 </details>
 
