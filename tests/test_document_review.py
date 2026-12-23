@@ -90,12 +90,13 @@ def test_reviewed_search_bytes_visibility_and_isolation(settings, owner, monkeyp
             ).status_code
             == 422
         )
-        assert (
-            client.put(
-                f"{base}/documents/{'0'*32}/review", headers=owner, json={"state": "approved"}
-            ).status_code
-            == 404
+        missing_document_id = "0" * 32
+        missing = client.put(
+            f"{base}/documents/{missing_document_id}/review",
+            headers=owner,
+            json={"state": "approved"},
         )
+        assert missing.status_code == 404
         for _ in range(2):  # Idempotent; a retry must not add an extra audit event.
             assert client.put(review, headers=owner, json={"state": "approved"}).json() == {
                 "id": did,
