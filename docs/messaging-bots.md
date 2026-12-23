@@ -1,7 +1,7 @@
 # Optional Telegram and Discord retrieval adapter
 
 The adapter is a separate local service, off unless started by the operator.
-It does not change the core API or UI. It sends no Bot API requests, does not
+It does not change the core API. It sends no Bot API requests, does not
 register webhooks or commands, and does not call model providers. An authorized
 `/rag` query uses the core's loopback `/search` endpoint. Responses contain up to
 three matching filenames and page references, not excerpts or generated answers.
@@ -36,7 +36,29 @@ body and rate limits; the adapter has its own limits but is not a DDoS service.
 
 ## Configure on loopback (owner only)
 
-Use the existing RAG owner bearer for these *local* endpoints:
+For the optional **Messaging integrations** sidebar, run Streamlit as a
+trusted local UI on the same host/network namespace as the adapter:
+
+```bash
+RAG_BOT_SETTINGS=1 uv run --frozen --extra ui streamlit run app.py --server.address 127.0.0.1
+```
+
+Open the UI locally and connect with the same core owner token. Select the
+workspace, open **Messaging integrations**, and choose Telegram or Discord.
+Enter a separate scoped workspace capability and the platform secret or key,
+then enter one allowlist row per line with space-separated decimal IDs. Use
+`user_id chat_id` for Telegram or `user_id guild_id channel_id` for Discord.
+To enable retrieval, select **Enable after saving**. To remove existing
+configuration, confirm **Remove configuration**. Saving replaces the selected
+platform's entire configuration; masked credentials are cleared on submit
+and stored credentials are not read back.
+
+The UI flag defaults to off. It always connects server-side to the fixed
+`http://127.0.0.1:8002` adapter, ignores proxy settings and does not follow
+redirects. Scoped workspace logins cannot see or edit these controls. Do not
+enable owner settings in a publicly accessible Streamlit instance.
+
+Alternatively, use the existing RAG owner bearer for these *local* endpoints:
 
 | Method | Path | Effect |
 | --- | --- | --- |
