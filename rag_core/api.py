@@ -5,6 +5,7 @@ import os
 import threading
 import time
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -29,6 +30,11 @@ class QueryInput(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
     limit: int = Field(default=5, ge=1, le=10)
     rerank: bool = True
+
+
+class ReviewInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["approved", "revoked"]
 
 
 def create_app(
@@ -212,21 +218,15 @@ def create_app(
 
     @app.get("/workspaces/{wid}/documents/{did}/content")
     def content(wid: str, did: str, p: str = Depends(principal)):
-        from .settings import identifier
-
-        service.store.workspace(p, wid)
-        identifier(did)
-        with service.store.connect() as db:
-            row = db.execute(
-                "SELECT content FROM documents WHERE workspace=? AND id=?", (wid, did)
-            ).fetchone()
-        if not row:
-            raise RagError("document_not_found", 404)
         return Response(
-            row[0],
+            service.content(p, wid, did),
             media_type="application/octet-stream",
             headers={"Content-Disposition": "attachment", "X-Content-Type-Options": "nosniff"},
         )
+
+    @app.put("/workspaces/{wid}/documents/{did}/review")
+    def review(wid: str, did: str, body: ReviewInput, p: str = Depends(principal)):
+        return service.review_document(p, wid, did, body.state)
 
     @app.get("/workspaces/{wid}/chunks/{cid}")
     def chunk(wid: str, cid: str, p: str = Depends(principal)):

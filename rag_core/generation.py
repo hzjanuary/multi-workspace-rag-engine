@@ -38,8 +38,9 @@ class Generator:
             raise RagError("provider_not_configured", 503)
         evidence, remaining = [], self.settings.provider_context_chars
         for match in found["matches"]:
-            chunk = service.chunk(principal, wid, match["id"])
-            excerpt = chunk["text"][: min(800, remaining)]
+            # Use only the evidence snapshot already constrained by retrieval policy.
+            # Owner access to draft bytes is not a generation permission.
+            excerpt = match["excerpt"][:remaining]
             if not excerpt:
                 break
             evidence.append({"citation": match["citation"], "text": excerpt})

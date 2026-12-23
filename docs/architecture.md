@@ -22,6 +22,7 @@ No browser CORS origins are enabled; docs/OpenAPI, public metrics and traces are
 | DELETE /workspaces/{id}?confirm={id} | Owner; exact ID confirmation, tombstone and audit; Qdrant outage leaves DELETING and requires explicit retry |
 | POST /workspaces/{id}/documents?filename=orchard.txt | Raw streamed bytes, permitted MIME and strict basename; 202 durable job |
 | GET /workspaces/{id}/documents | Committed document IDs, filenames and SHA-256 |
+| PUT /workspaces/{id}/documents/{document}/review | Optional owner-only `approved` / `revoked`; no reindex |
 | GET /workspaces/{id}/documents/{document}/content | Authorized original bytes as attachment, octet-stream/nosniff |
 | GET /workspaces/{id}/chunks/{chunk} | Persisted text, offsets, page, ordinal, document/hash; citation verification |
 | GET /workspaces/{id}/jobs/{job} | State/checkpoint/fixed error codes, never uploaded bytes |

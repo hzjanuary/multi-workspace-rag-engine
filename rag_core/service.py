@@ -249,23 +249,78 @@ class Service:
         finally:
             self.worker_lock.release()
 
+    def review_document(self, principal: str, wid: str, did: str, state: str) -> dict:
+        self.store.workspace(principal, wid)
+        self.store.owner(principal)
+        identifier(did)
+        if not self.settings.document_review_required:
+            raise RagError("document_review_disabled", 409)
+        if state not in {"approved", "revoked"}:
+            raise RagError("invalid_document_review_state")
+        with self.operation_lock, self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._active(db, wid)
+            if not db.execute(
+                "SELECT 1 FROM documents WHERE workspace=? AND id=?", (wid, did)
+            ).fetchone():
+                raise RagError("document_not_found", 404)
+            changed = db.execute(
+                "INSERT INTO document_reviews_v1 VALUES(?,?,?,?) "
+                "ON CONFLICT(workspace,document) DO UPDATE SET "
+                "state=excluded.state,updated=excluded.updated WHERE state<>excluded.state",
+                (wid, did, state, time.time()),
+            ).rowcount
+            if changed:
+                self.store.audit(db, "document_" + state, wid)
+        return {"id": did, "review_state": state}
+
     def documents(self, principal: str, wid: str) -> list[dict]:
         self.store.workspace(principal, wid)
+        sql = "SELECT d.id,d.filename,d.content_hash FROM documents d WHERE d.workspace=? ORDER BY d.id"
+        if self.settings.document_review_required and principal == "owner":
+            sql = (
+                "SELECT d.id,d.filename,d.content_hash,coalesce(r.state,'pending') AS review_state "
+                "FROM documents d LEFT JOIN document_reviews_v1 r "
+                "ON d.workspace=r.workspace AND d.id=r.document WHERE d.workspace=? ORDER BY d.id"
+            )
+        elif self.settings.document_review_required:
+            sql = (
+                "SELECT d.id,d.filename,d.content_hash FROM documents d JOIN document_reviews_v1 r "
+                "ON d.workspace=r.workspace AND d.id=r.document "
+                "WHERE d.workspace=? AND r.state='approved' ORDER BY d.id"
+            )
         with self.store.connect() as db:
-            return [
-                dict(r)
-                for r in db.execute(
-                    "SELECT id,filename,content_hash FROM documents WHERE workspace=? ORDER BY id",
-                    (wid,),
-                )
-            ]
+            return [dict(r) for r in db.execute(sql, (wid,))]
+
+    def content(self, principal: str, wid: str, did: str) -> bytes:
+        self.store.workspace(principal, wid)
+        identifier(did)
+        with self.store.connect() as db:
+            row = db.execute(
+                "SELECT d.content FROM documents d WHERE d.workspace=? AND d.id=?"
+                + self._review_filter(principal == "owner"),
+                (wid, did),
+            ).fetchone()
+        if not row:
+            raise RagError("document_not_found", 404)
+        return bytes(row[0])
+
+    def _review_filter(self, owner_preview: bool = False) -> str:
+        if not self.settings.document_review_required or owner_preview:
+            return ""
+        return (
+            " AND EXISTS (SELECT 1 FROM document_reviews_v1 r "
+            "WHERE r.workspace=d.workspace AND r.document=d.id AND r.state='approved')"
+        )
 
     def chunk(self, principal: str, wid: str, cid: str) -> dict:
         self.store.workspace(principal, wid)
         identifier(cid)
         with self.store.connect() as db:
             row = db.execute(
-                "SELECT c.*,d.filename,d.content_hash FROM chunks c JOIN documents d ON c.workspace=d.workspace AND c.document=d.id WHERE c.workspace=? AND c.id=?",
+                "SELECT c.*,d.filename,d.content_hash FROM chunks c JOIN documents d "
+                "ON c.workspace=d.workspace AND c.document=d.id WHERE c.workspace=? AND c.id=?"
+                + self._review_filter(principal == "owner"),
                 (wid, cid),
             ).fetchone()
         if not row:
@@ -280,10 +335,14 @@ class Service:
             raise RagError("invalid_query")
         with self.operation_lock:
             with self.store.connect() as db:
+                self._active(db, wid)
                 chunks = [
                     dict(r)
                     for r in db.execute(
-                        "SELECT c.*,d.filename,d.content_hash FROM chunks c JOIN documents d ON c.workspace=d.workspace AND c.document=d.id WHERE c.workspace=? ORDER BY c.id",
+                        "SELECT c.*,d.filename,d.content_hash FROM chunks c JOIN documents d "
+                        "ON c.workspace=d.workspace AND c.document=d.id WHERE c.workspace=?"
+                        + self._review_filter()
+                        + " ORDER BY c.id",
                         (wid,),
                     )
                 ]

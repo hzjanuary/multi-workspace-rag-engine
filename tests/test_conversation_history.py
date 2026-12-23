@@ -224,3 +224,41 @@ def test_backup_contains_no_conversations_or_turns(settings, tmp_path, monkeypat
 
     with pytest.raises(RagError, match="restore_requires_fresh_conversation_state"):
         backup.restore(service.settings, output)
+
+
+def test_review_and_history_remain_independent_when_both_are_enabled(settings):
+    configured = settings.model_copy(
+        update={"document_review_required": True, "conversation_retention_days": 1}
+    )
+    service = Service(configured, embedder=FixtureEmbedder(), vectors=FixtureVectors())
+    workspace = service.store.create_workspace("owner", "opt-in")
+    wid = workspace["id"]
+    base = f"/workspaces/{wid}"
+    doc = service.submit("owner", wid, "review.txt", b"Apricot orchard material")
+    assert service.run_one()
+    assert service.job("owner", wid, doc["id"])["state"] == "COMPLETED"
+    owner = bearer(settings.owner_token)
+    reader = bearer(workspace["capability"])
+    review_url = f"{base}/documents/{doc['document']}/review"
+    search_url = base + "/search"
+    history_url = base + "/conversations"
+    with TestClient(create_app(configured, service=service, start_worker=False)) as client:
+        session = client.post(history_url, headers=reader, json={}).json()
+        history_url += "/" + session["id"]
+        history_session = bearer(workspace["capability"], session["conversation_token"])
+        appended = client.post(
+            history_url + "/turns",
+            headers=history_session,
+            json={"role": "user", "content": "An explicit note about the orchard."},
+        )
+        assert appended.status_code == 201
+        payload = {"query": "orchard"}
+        assert client.post(search_url, headers=reader, json=payload).json()["status"] == "no_match"
+        assert client.put(review_url, headers=reader, json={"state": "approved"}).status_code == 403
+        assert client.put(review_url, headers=owner, json={"state": "approved"}).status_code == 200
+        assert client.post(search_url, headers=reader, json=payload).json()["status"] == "matched"
+        assert client.put(review_url, headers=owner, json={"state": "revoked"}).status_code == 200
+        assert client.post(search_url, headers=reader, json=payload).json()["status"] == "no_match"
+        assert client.get(history_url, headers=reader).status_code == 404
+        history = client.get(history_url, headers=history_session).json()["turns"]
+        assert history == [appended.json()]

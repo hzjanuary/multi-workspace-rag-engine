@@ -13,7 +13,7 @@ from qdrant_client import models
 from .conversations import HISTORY_FILENAME
 from .errors import RagError
 from .settings import Settings, private_path
-from .store import Store
+from .store import DOCUMENT_REVIEW_V1, Store
 from .vectors import Vectors, collection
 
 
@@ -133,6 +133,8 @@ def restore(settings: Settings, source: Path) -> dict:
         try:
             if backup_db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
                 raise RagError("backup_integrity_error")
+            if Store.review_initialized(backup_db) and not settings.document_review_required:
+                raise RagError("document_review_config_required", 409)
             workspaces = [
                 r[0] for r in backup_db.execute("SELECT id FROM workspaces WHERE state='ACTIVE'")
             ]
@@ -170,6 +172,8 @@ def restore(settings: Settings, source: Path) -> dict:
             # Publish restored metadata only after all acknowledged vectors exist.
             with store.connect() as target:
                 backup_db.backup(target)
+                if settings.document_review_required and not Store.review_initialized(target):
+                    target.executescript(DOCUMENT_REVIEW_V1)
         finally:
             backup_db.close()
     return {"status": "restored", "points": len(points)}
