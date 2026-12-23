@@ -456,3 +456,64 @@ def test_revoked_core_capability_fails_closed_without_reconfiguring_bot(service,
             after.json()["text"] == "Retrieval is temporarily unavailable. Please try again later."
         )
         assert "PreviouslyAuthorized.txt" not in after.text and replacement not in after.text
+
+
+def test_bot_respects_real_core_review_before_and_after_approval(settings, owner):
+    from conftest import FixtureEmbedder, FixtureVectors
+
+    from rag_core.api import create_app as core_app
+    from rag_core.service import Service
+
+    review_settings = settings.model_copy(update={"document_review_required": True})
+    service = Service(review_settings, embedder=FixtureEmbedder(), vectors=FixtureVectors())
+    workspace = service.store.create_workspace("owner", "review-fixture")
+    wid = workspace["id"]
+    job = service.submit("owner", wid, "ReviewFixture.txt", b"orchard plum private fixture excerpt")
+    assert service.run_one()
+    completed = service.job("owner", wid, job["id"])
+    assert completed["state"] == "COMPLETED"
+    did = completed["document"]
+    uri = f"/workspaces/{wid}/documents/{did}/review"
+    core = core_app(review_settings, service=service, start_worker=False)
+    transport = httpx.ASGITransport(app=core)
+    with (
+        TestClient(core) as workspace_client,
+        TestClient(
+            create_app(review_settings, transport=transport, now=lambda: STAMP)
+        ) as bot_client,
+    ):
+        config = telegram_config(
+            enabled=True, workspace_id=wid, workspace_capability=workspace["capability"]
+        )
+        assert bot_client.put(ADMIN + "/telegram", headers=owner, json=config).status_code == 200
+
+        def search(event: int) -> str:
+            response = bot_client.post(
+                TG,
+                headers=HEADERS,
+                json=telegram_event(message_id=event, text="/rag orchard plum"),
+            )
+            assert response.status_code == 200
+            return response.json()["text"]
+
+        no_match = "No matching sources in the configured workspace."
+        assert search(1) == no_match
+        scoped = {"Authorization": "Bearer " + workspace["capability"]}
+        assert (
+            workspace_client.put(uri, headers=scoped, json={"state": "approved"}).status_code == 403
+        )
+        assert search(2) == no_match
+        assert workspace_client.put(uri, headers=owner, json={"state": "approved"}).json() == {
+            "id": did,
+            "review_state": "approved",
+        }
+        approved = search(3)
+        assert "ReviewFixture.txt" in approved
+        assert "private fixture excerpt" not in approved
+        assert workspace["capability"] not in approved
+        assert workspace_client.put(uri, headers=owner, json={"state": "revoked"}).json() == {
+            "id": did,
+            "review_state": "revoked",
+        }
+        assert search(4) == no_match
+        assert bot_client.get(ADMIN, headers=owner).json()["telegram"]["enabled"]
