@@ -39,8 +39,8 @@ entering credentials is required.
 ```bash
 set -e
 nvidia-smi
-python -m venv /tmp/rag-embedding-gpu
-/tmp/rag-embedding-gpu/bin/pip install numpy==2.2.6 tokenizers==0.22.1 \
+uv venv --python "$(command -v python)" /tmp/rag-embedding-gpu
+uv pip install --python /tmp/rag-embedding-gpu/bin/python numpy==2.2.6 tokenizers==0.22.1 \
   'onnxruntime-gpu[cuda,cudnn]==1.23.2'
 /tmp/rag-embedding-gpu/bin/python -c \
   "import onnxruntime as ort, runpy, sys; ort.preload_dlls(directory=''); sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')" \
