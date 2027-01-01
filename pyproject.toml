@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ui = ["streamlit==1.66.1"]
+ui = ["streamlit==1.66.1", "pyarrow==26.0.1"]  # CVE-2026-111497
 
 [dependency-groups]
 dev = ["pytest==9.0.1", "pytest-cov==7.0.0", "ruff==0.14.6", "pip-audit==2.9.0", "cyclonedx-bom==7.2.1", "black==26.10.1", "mypy==2.4.1"]
